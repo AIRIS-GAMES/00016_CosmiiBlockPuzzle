@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#86d8f3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="Asset/opt/red.png">
+<link rel="apple-touch-icon" href="Asset/opt/red.png">
+<title>Cosmii ブロックパズル</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/cosmii.css">
+</head>
+<body>
+<div id="sky" aria-hidden="true">
+  <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i>
+  <i class="twinkle t1"></i><i class="twinkle t2"></i><i class="twinkle t3"></i><i class="twinkle t4"></i><i class="twinkle t5"></i>
+  <div class="cloud-floor"></div>
+</div>
+<div id="stage">
+  <div id="app">
+
+    <!-- ============ 上部 HUD ============ -->
+    <header id="hud">
+      <div class="hud-best">
+        <span class="hud-label">今週ベスト</span>
+        <span class="hud-value" id="weeklyBest">0</span>
+        <span class="hud-coins"><i class="coin" aria-hidden="true"></i><b id="coinCount">0</b></span>
+      </div>
+
+      <button id="btnSettings" class="gear" type="button" aria-label="設定">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm9 4.9v-3l-2.4-.4a6.9 6.9 0 0 0-.8-1.9l1.4-2-2.1-2.1-2 1.4a6.9 6.9 0 0 0-1.9-.8L12.9 2h-3l-.4 2.4a6.9 6.9 0 0 0-1.9.8l-2-1.4L3.5 6l1.4 2a6.9 6.9 0 0 0-.8 1.9L1.7 10.3v3l2.4.4c.2.7.5 1.3.8 1.9l-1.4 2 2.1 2.1 2-1.4c.6.4 1.2.6 1.9.8l.4 2.4h3l.4-2.4c.7-.2 1.3-.5 1.9-.8l2 1.4 2.1-2.1-1.4-2c.4-.6.6-1.2.8-1.9l2.3-.2Z"/>
+        </svg>
+      </button>
+
+      <div class="hud-center">
+        <div class="score" id="scoreValue">0</div>
+        <div class="combo-badge" id="comboBadge"></div>
+      </div>
+
+      <div class="fever-meter" id="feverMeter" aria-hidden="true">
+        <div class="fever-track"><i id="feverFill"></i></div>
+        <div class="fever-label" id="feverLabel">フィーバー</div>
+      </div>
+      <button class="rescue-btn" id="btnShuffle" type="button" aria-label="シャッフル">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3.5 21 7l-4.5 3.5V8.2h-1.6c-1.3 0-2 .6-2.9 2l-.6 1-.6-1.1C9.6 8.6 8.5 7.6 6.7 7.6H3V5.4h3.7c2 0 3.4.8 4.6 2.2 1-1.2 2.1-1.8 3.6-1.8h1.6V3.5ZM9.2 13.2l1.1 1.9c-1.2 1.5-2.4 2.3-3.9 2.3H3v-2.2h3.4c1.1 0 1.9-.6 2.8-2ZM16.5 13.5 21 17l-4.5 3.5v-2.3h-1.6c-1.8 0-3.2-.9-4.4-2.6l1.2-2c1 1.5 1.9 2.4 3.2 2.4h1.6v-2.5Z"/></svg><b id="shuffleCount">1</b>
+      </button>
+    </header>
+    <!-- キャラスキル・コンボガード・雲のごほうびのお知らせ -->
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+
+    <!-- ============ 中央：モコモコ盤面 ============ -->
+    <main id="boardStage">
+      <!--
+        #boardInner は論理座標(1セル=100px)の固定サイズ。
+        画面へのフィットは transform:scale() だけで行うので、
+        拡大率が変わってもタイルの相対位置はずれない。
+      -->
+      <div id="boardInner">
+        <div class="layer" id="layerShadow"></div>
+        <div class="layer" id="layerBlob"></div>
+        <div class="layer" id="layerTiles"></div>
+        <div class="layer" id="layerGhost"></div>
+        <div class="layer" id="layerFx"></div>
+      </div>
+    </main>
+
+    <!-- ============ 下部：手持ちピース ============ -->
+    <footer id="tray"></footer>
+
+    <!-- ドラッグ中のピース / 画面演出 -->
+    <!-- データバブルはDOMではなく1枚のcanvasへ描く（粒子100個でも軽い） -->
+    <canvas id="fxCanvas" aria-hidden="true"></canvas>
+    <div id="scanline" aria-hidden="true"></div>
+
+    <div id="dragLayer" aria-hidden="true"></div>
+    <div id="fxScreen" aria-hidden="true"></div>
+
+    <!-- ============ チュートリアル ============ -->
+    <div id="tutorial" class="tutorial hidden">
+      <div class="tutorial-card">
+        <div class="tutorial-step" id="tutorialStep">1 / 4</div>
+        <div class="tutorial-title" id="tutorialTitle"></div>
+        <div class="tutorial-body" id="tutorialBody"></div>
+        <button class="btn primary" id="tutorialNext" type="button">つぎへ</button>
+      </div>
+    </div>
+
+    <!-- ============ ゲームオーバー ============ -->
+    <div id="overlayGameOver" class="overlay hidden">
+      <div class="panel">
+        <h1 class="panel-title">おしまい</h1>
+        <div class="panel-rows">
+          <div class="row"><span>スコア</span><b id="finalScore">0</b></div>
+          <div class="row"><span>最大コンボ</span><b id="finalCombo">0</b></div>
+          <div class="row"><span>雲エリア</span><b id="finalArea">0</b></div>
+          <div class="row"><span>自己ベスト</span><b id="finalBest">0</b></div>
+          <div class="row"><span>もらったコイン</span><b id="finalCoins">+0</b></div>
+          <div class="row"><span>今週の順位</span><b id="finalRank">—</b></div>
+        </div>
+        <button class="btn revive" id="btnRevive" type="button">
+          <span id="btnReviveLabel">コインで復活</span>
+          <span class="revive-cost"><i class="coin" aria-hidden="true"></i><b id="reviveCost">50</b></span>
+        </button>
+        <button class="btn primary" id="btnRetry" type="button">もういちど</button>
+        <button class="btn" id="btnToTitle" type="button">タイトルへ</button>
+      </div>
+    </div>
+
+    <!-- ============ タイトル画面 ============ -->
+    <div id="titleScreen" class="title-screen hidden">
+      <div class="title-bg" id="titleBg" aria-hidden="true"></div>
+
+      <div class="title-top">
+        <button class="coin-pill" id="btnShop" type="button" aria-label="きせかえ（コイン）">
+          <i class="coin" aria-hidden="true"></i><b id="titleCoins">0</b><span class="coin-pill-shop">きせかえ</span>
+        </button>
+        <button id="btnTitleSettings" class="round-btn title-gear" type="button" aria-label="設定">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm9 4.9v-3l-2.4-.4a6.9 6.9 0 0 0-.8-1.9l1.4-2-2.1-2.1-2 1.4a6.9 6.9 0 0 0-1.9-.8L12.9 2h-3l-.4 2.4a6.9 6.9 0 0 0-1.9.8l-2-1.4L3.5 6l1.4 2a6.9 6.9 0 0 0-.8 1.9L1.7 10.3v3l2.4.4c.2.7.5 1.3.8 1.9l-1.4 2 2.1 2.1 2-1.4c.6.4 1.2.6 1.9.8l.4 2.4h3l.4-2.4c.7-.2 1.3-.5 1.9-.8l2 1.4 2.1-2.1-1.4-2c.4-.6.6-1.2.8-1.9l2.3-.2Z"/></svg>
+        </button>
+      </div>
+
+      <div class="title-hero">
+        <div class="title-logo" id="titleLogo" role="heading" aria-level="1" aria-label="Cosmii ブロックパズル"></div>
+        <div class="title-tagline"><span>そろえて消すと、雲が広がる！</span></div>
+        <div class="hero-lineup" aria-hidden="true">
+          <img class="hero-chara" src="Asset/opt/chara-blue.png" alt="" draggable="false">
+          <img class="hero-chara" src="Asset/opt/chara-green.png" alt="" draggable="false">
+          <img class="hero-chara is-center" src="Asset/opt/chara-red.png" alt="" draggable="false">
+          <img class="hero-chara" src="Asset/opt/chara-pink.png" alt="" draggable="false">
+          <img class="hero-chara" src="Asset/opt/chara-purpule.png" alt="" draggable="false">
+          <div class="hero-cloud"></div>
+        </div>
+      </div>
+
+      <div class="title-card">
+        <div class="card-ribbon">今週のベスト</div>
+        <div class="title-best" id="titleWeekly">0</div>
+        <div class="title-sub">自己ベスト <b id="titleAllTime">0</b></div>
+        <div class="title-rank" id="titleRank"></div>
+      </div>
+
+      <button id="btnPlay" class="play-btn" type="button" aria-label="はじめる">
+        <span class="play-main" id="playMain">あそぶ</span>
+        <span class="play-label hidden" id="playLabel">つづきから</span>
+      </button>
+      <div class="sub-row">
+        <button id="btnNewGame" class="sub-pill hidden" type="button">はじめから</button>
+        <button id="btnDaily" class="sub-pill sub-daily" type="button">
+          きょうのチャレンジ<span class="sub-daily-best" id="dailyBest"></span>
+        </button>
+      </div>
+
+      <!-- 下のメニュー（参考: Flappy Cosmii のホーム下部） -->
+      <nav class="title-dock" aria-label="メニュー">
+        <button id="btnMissions" class="dock-btn dock-missions" type="button" aria-label="ミッション">
+          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M14 10h32a4 4 0 0 1 4 4v40a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z" fill="#fff8e6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M23 6h14v8H23Z" fill="#ff9cc6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M17 24l3 3 5-6M17 36l3 3 5-6" fill="none" stroke="#2a9f8a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M17 46h7v7h-7Z" fill="#fff" stroke="#5a3a2e" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M30 25h12M30 37h12M30 49h6" stroke="#e7c27a" stroke-width="3" stroke-linecap="round"/>
+            <path d="M49 38l3.2 6.6 7.2 1-5.2 5.1 1.3 7.2-6.5-3.4-6.5 3.4 1.3-7.2-5.2-5.1 7.2-1Z" fill="#ffd23f" stroke="#5a3a2e" stroke-width="2.6" stroke-linejoin="round"/>
+          </svg>
+          <i class="dock-badge hidden" id="missionBadge" aria-hidden="true"></i>
+          <span>ミッション</span>
+        </button>
+        <button id="btnRecords" class="dock-btn dock-records" type="button">
+          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M8 18c8-4 16-4 24 2 8-6 16-6 24-2v34c-8-4-16-4-24 2-8-6-16-6-24-2Z" fill="#fff8e6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M32 20v34" fill="none" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M12 22c6-2 11-1 16 2v28c-5-3-10-4-16-2Z" fill="#ffe3ef"/>
+            <path d="M45 26l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8Z" fill="#ffd23f" stroke="#5a3a2e" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M14 30h10M14 36h10M14 42h8" stroke="#e7a7c3" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+          <span>きろく</span>
+        </button>
+        <button id="btnRanking" class="dock-btn dock-ranking" type="button">
+          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M18 10h28v10c0 9-6 16-14 16s-14-7-14-16Z" fill="#ffd23f" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M18 14H9c0 9 4 14 11 14M46 14h9c0 9-4 14-11 14" fill="none" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M28 36h8v8h-8Z" fill="#ffd23f" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M18 44h28l4 10H14Z" fill="#ff9cc6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M32 15l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7Z" fill="#fff6a6"/>
+            <path d="M22 14c0 6 2 10 5 13" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>
+          </svg>
+          <span>ランキング</span>
+        </button>
+        <button id="btnHowTo" class="dock-btn dock-howto" type="button">
+          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M14 22h36c6 0 10 5 10 12v6c0 7-4 10-8 10-5 0-7-5-10-8H22c-3 3-5 8-10 8-4 0-8-3-8-10v-6c0-7 4-12 10-12Z" fill="#fff8e6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M14 30h4v-4h4v4h4v4h-4v4h-4v-4h-4Z" fill="#ff8fbf" stroke="#5a3a2e" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="44" cy="29" r="3.4" fill="#ffd23f" stroke="#5a3a2e" stroke-width="2"/>
+            <circle cx="50" cy="35" r="3.4" fill="#86e0cc" stroke="#5a3a2e" stroke-width="2"/>
+            <path d="M28 14c0-4 8-4 8 0v8" fill="none" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+          <span>あそびかた</span>
+        </button>
+        <button id="btnMoreGames" class="dock-btn dock-games" type="button">
+          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M16 8h32c3 0 5 2 5 5v6H11v-6c0-3 2-5 5-5Z" fill="#ff8fbf" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M11 19h42v35a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4Z" fill="#c8f2e6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M17 24h30v16H17Z" fill="#6ccbef" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M24 31l2 4 4.4.6-3.2 3 .8 4.4-4-2.1-4 2.1.8-4.4-3.2-3 4.4-.6Z" fill="#ffd23f" transform="translate(8 -4) scale(.8)"/>
+            <circle cx="24" cy="49" r="3.6" fill="#ff4b5c" stroke="#5a3a2e" stroke-width="2.2"/>
+            <path d="M34 47h10M34 52h7" stroke="#5a3a2e" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M20 13h4M28 13h4M36 13h4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <span>ほかのゲーム</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ============ きょうのミッション ============ -->
+    <div id="overlayMissions" class="overlay hidden">
+      <div class="panel panel-wide">
+        <h1 class="panel-title">きょうのミッション</h1>
+        <p class="mission-lead">毎日3つ。クリアしてコインをもらおう！<br><span id="missionReset"></span></p>
+        <div class="mission-list" id="missionList"></div>
+        <div class="mission-bonus" id="missionBonus"></div>
+        <button class="btn primary" id="btnCloseMissions" type="button">とじる</button>
+      </div>
+    </div>
+
+    <!-- ============ きせかえ ============ -->
+    <div id="overlayShop" class="overlay hidden">
+      <div class="panel panel-wide">
+        <h1 class="panel-title">きせかえ</h1>
+        <p class="mission-lead">コインで空と雲をきせかえよう！<br><span>もっているコイン <b id="shopCoins">0</b></span></p>
+        <div class="shop-list" id="shopList"></div>
+        <button class="btn primary" id="btnCloseShop" type="button">とじる</button>
+      </div>
+    </div>
+
+    <!-- ============ ほかのゲーム ============ -->
+    <div id="overlayMoreGames" class="overlay hidden">
+      <div class="panel panel-wide">
+        <h1 class="panel-title">ほかのゲーム</h1>
+        <p class="mission-lead">Cosmii たちのゲームをもっとあそぼう！</p>
+        <div class="games-list" id="gamesList"></div>
+        <a class="games-site" href="https://airis-games.com/" target="_blank" rel="noopener">AIRIS GAMES 公式サイト</a>
+        <button class="btn primary" id="btnCloseMoreGames" type="button">とじる</button>
+      </div>
+    </div>
+
+    <!-- ============ 記録 ============ -->
+    <div id="overlayRecords" class="overlay hidden">
+      <div class="panel panel-wide panel-scroll">
+        <h1 class="panel-title">記録</h1>
+        <div class="panel-rows">
+          <div class="row"><span>今週ベスト</span><b id="recWeekly">0</b></div>
+          <div class="row"><span>自己ベスト</span><b id="recAllTime">0</b></div>
+          <div class="row"><span>最大コンボ</span><b id="recCombo">0</b></div>
+          <div class="row"><span>最大エリア</span><b id="recArea">0</b></div>
+          <div class="row"><span>消したライン</span><b id="recLines">0</b></div>
+          <div class="row"><span>プレイ回数</span><b id="recPlays">0</b></div>
+          <div class="row"><span>コイン</span><b id="recCoins">0</b></div>
+        </div>
+        <div class="rule-box">
+          <div class="rule-head">あそびのコツ</div>
+          <ul class="rule-list">
+            <li><b>キャラそろい</b>：1列ぜんぶ同じCosmiiで消すと、その列は得点2倍</li>
+            <li><b>コンボのガード</b>：♡があれば、そろわなくても1回だけコンボが続く</li>
+            <li><b>フィーバー</b>：コンボでゲージをためると3手のあいだ得点2倍＆コンボが切れない</li>
+            <li><b>雲のごほうび</b>：雲が30・45・60・75マスになるとコインやシャッフル</li>
+          </ul>
+          <div class="rule-head">キャラのちから<small>（列の半分以上をしめると発動）</small></div>
+          <ul class="rule-list rule-chara">
+            <li><img src="Asset/opt/chara-red.png" alt=""><b>アカマル</b>：となりのCosmiiも2つまでいっしょに消える</li>
+            <li><img src="Asset/opt/chara-green.png" alt=""><b>フタバ</b>：コンボのガードが1つふえる</li>
+            <li><img src="Asset/opt/chara-blue.png" alt=""><b>ジトメ</b>：シャッフルが1回ふえる</li>
+            <li><img src="Asset/opt/chara-purpule.png" alt=""><b>ビデル</b>：手持ちのいちばん大きいピースが1マスになる</li>
+            <li><img src="Asset/opt/chara-pink.png" alt=""><b>モモ</b>：コインが+2</li>
+          </ul>
+        </div>
+        <button class="btn primary" id="btnCloseRecords" type="button">とじる</button>
+      </div>
+    </div>
+
+    <!-- ============ 初回の名前入力 ============ -->
+    <div id="overlayName" class="overlay hidden">
+      <div class="panel">
+        <h1 class="panel-title">なまえを決めよう</h1>
+        <p class="name-lead">ランキングに表示される名前です。<br>あとから設定でも変えられます。</p>
+        <input type="text" id="firstNameInput" class="name-input" maxlength="12"
+               placeholder="ななしのCosmii" autocomplete="off" spellcheck="false"
+               enterkeyhint="done">
+        <div class="name-count"><span id="firstNameCount">0</span> / 12</div>
+        <button class="btn primary" id="btnNameOk" type="button">はじめる</button>
+        <button class="btn" id="btnNameSkip" type="button">あとで決める</button>
+      </div>
+    </div>
+
+    <!-- ============ ランキング ============ -->
+    <div id="overlayRanking" class="overlay hidden">
+      <div class="panel">
+        <h1 class="panel-title">今週のランキング</h1>
+        <div class="rank-me" id="rankMe">—</div>
+        <div class="rank-list" id="rankList"></div>
+        <button class="btn primary" id="btnCloseRanking" type="button">とじる</button>
+      </div>
+    </div>
+
+    <!-- ============ 設定 ============ -->
+    <div id="overlaySettings" class="overlay hidden">
+      <div class="panel">
+        <h1 class="panel-title">設定</h1>
+        <label class="toggle"><span>サウンド</span><input type="checkbox" id="optSound" checked><i></i></label>
+        <label class="toggle"><span>バイブレーション</span><input type="checkbox" id="optVibe" checked><i></i></label>
+        <label class="name-field">
+          <span>ランキング名</span>
+          <input type="text" id="optPlayerName" maxlength="12" placeholder="ななしのCosmii"
+                 autocomplete="off" spellcheck="false">
+        </label>
+        <button class="btn with-icon" id="btnSaveHome" type="button"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 2.6 11.2h2.6V21h5.1v-5.6h3.4V21h5.1v-9.8h2.6z"/></svg>保存してホームへ</button>
+        <button class="btn" id="btnRestart" type="button">最初からやり直す</button>
+        <button class="btn primary" id="btnCloseSettings" type="button">とじる</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+<script src="vendor/gameanalytics/GameAnalytics.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

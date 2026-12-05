@@ -1,0 +1,39 @@
+{
+  "name": "bugneco",
+  "version": "1.0.0",
+  "private": true,
+  "description": "モコモコ盤面にバグ猫タイルを置くパズルゲーム",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "watch": "tsc -p tsconfig.json --watch",
+    "cap:build": "npm run build && node tools/build-capacitor.mjs",
+    "ios:assets": "python tools/build-ios-assets.py",
+    "cap:sync:ios": "npm run cap:build && npx cap sync ios",
+    "cap:open:ios": "npx cap open ios",
+    "serve": "node tools/serve.js",
+    "assets": "python tools/build-assets.py",
+    "test": "npm run test:logic && npm run test:browser && npm run test:save && npm run test:combofx && npm run test:databubble && npm run test:perf && npm run test:realplay && npm run test:coin && npm run test:shuffle",
+    "test:logic": "node tools/test-logic.mjs",
+    "test:browser": "node tools/test-browser.mjs",
+    "test:realplay": "node tools/test-realplay.mjs",
+    "test:save": "node tools/test-save.mjs",
+    "test:combofx": "node tools/test-combofx.mjs",
+    "test:databubble": "node tools/test-databubble.mjs",
+    "test:perf": "node tools/test-perf.mjs",
+    "test:coin": "node tools/test-coin.mjs",
+    "test:shuffle": "node tools/test-shuffle.mjs",
+    "test:features": "node tools/test-features.mjs"
+  },
+  "devDependencies": {
+    "puppeteer": "^25.9.0",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "@capacitor/cli": "^8.5.0",
+    "@capacitor/core": "^8.5.0",
+    "@capacitor/ios": "^8.5.0",
+    "gameanalytics": "^5.0.0"
+  }
+}
