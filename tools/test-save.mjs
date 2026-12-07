@@ -30,7 +30,7 @@ ok('起動直後は「つづきから」が出ない', await p.evaluate(()=>docu
 ok('起動直後は「はじめから」が出ない', await p.evaluate(()=>document.getElementById('btnNewGame').classList.contains('hidden')));
 
 await p.click('#btnPlay'); await sleep(400);
-for(let i=0;i<4;i++){await p.click('#tutorialNext'); await sleep(140);}
+for(let i=0;i<5;i++){await p.click('#tutorialNext'); await sleep(140);}
 // 適当に何手か置いて進行状態を作る
 await p.evaluate(async ()=>{
   const {board}=window.game.debug();
@@ -75,7 +75,7 @@ const saveHit = await p.evaluate(()=>{
 ok('設定パネルのボタンが他のレイヤーに覆われていない', saveHit.self, JSON.stringify(saveHit));
 const hasBtn = await p.evaluate(()=>{
   const b=document.getElementById('btnSaveHome');
-  return { exists:!!b, text:b?.textContent?.trim(), icon:!!b?.querySelector('svg.btn-icon') };
+  return { exists:!!b, text:b?.textContent?.trim(), icon:!!b?.querySelector('.btn-icon') };
 });
 ok('設定に「保存してホームへ」がある', hasBtn.exists && hasBtn.text==='保存してホームへ', JSON.stringify(hasBtn));
 ok('家アイコンが付いている', hasBtn.icon, JSON.stringify(hasBtn));

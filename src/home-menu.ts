@@ -126,6 +126,11 @@ function link(href: string, label: string, cls: string): HTMLAnchorElement {
   a.rel = 'noopener';
   a.className = `game-link ${cls}`;
   a.textContent = label;
+  const icon = document.createElement('img');
+  icon.className = 'game-link-icon';
+  icon.src = 'Asset/icons/link.svg';
+  icon.alt = '';
+  a.appendChild(icon);
   return a;
 }
 

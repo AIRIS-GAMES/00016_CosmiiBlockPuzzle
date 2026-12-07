@@ -53,7 +53,7 @@ const boardMetrics = (page) => page.evaluate(() => {
 
 /**
  * トレイの slot にあるピースを、盤面の (row,col) にピース左上が来るようドラッグする。
- * 指の位置 = ピース左上 + (幅/2, 高さ + セル*0.55)  ← 実装のオフセットと同じ
+ * マウスの位置 = ピースの真ん中（マウスはピースを持ち上げない。実装と同じ）
  */
 async function dragPieceTo(page, slot, row, col, { release = true } = {}) {
   const from = await page.evaluate((slot) => {
@@ -76,7 +76,7 @@ async function dragPieceTo(page, slot, row, col, { release = true } = {}) {
 
   const m = await boardMetrics(page);
   const x = m.left + col * m.unit + drag.w / 2;
-  const y = m.top + row * m.unit + drag.h + m.unit * 0.55;
+  const y = m.top + row * m.unit + drag.h / 2;
   await page.mouse.move(x, y, { steps: 12 });
   await sleep(70);
 
@@ -138,8 +138,8 @@ const snap = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.p
   console.log('\n=== 3. タイトル画面 ===');
   const title = await page.evaluate(() => ({
     visible: !document.getElementById('titleScreen').classList.contains('hidden'),
-    logo: document.querySelector('.logo-fill')?.textContent ?? '',
-    layers: document.querySelectorAll('.logo-layer').length,
+    logo: (document.querySelector('.toy-fill')?.textContent ?? '') + (document.querySelector('.toy-sub-fill')?.textContent ?? ''),
+    layers: document.querySelectorAll('.toy-layer').length,
     weekly: document.getElementById('titleWeekly').textContent,
     hasPlay: !!document.getElementById('btnPlay'),
     hasRecords: !!document.getElementById('btnRecords'),
@@ -149,7 +149,7 @@ const snap = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.p
   }));
   ok('起動時はタイトル画面が出る', title.visible);
   ok('ロゴが Cosmiiブロックパズル', title.logo === 'Cosmiiブロックパズル', title.logo);
-  ok('ロゴは4枚重ね（影/白フチ/色面/塗り）', title.layers === 4, String(title.layers));
+  ok('ロゴは3枚重ね（影/フチ/塗り）', title.layers === 3, String(title.layers));
   ok('今週ベストを表示する', title.weekly !== '', title.weekly);
   ok('記録 / 設定 / ▶ ボタンがある', title.hasPlay && title.hasRecords && title.hasGear);
   ok('タイトル中は盤面を隠す', title.boardHidden);
@@ -188,10 +188,10 @@ const snap = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.p
     await sleep(140);
   }
   ok('4ステップ構成', steps.length === 4 && steps[0].step === '1 / 4');
-  ok('文言1「白いマスにCosmiiを置こう」', steps[0].title.includes('白いマスにCosmiiを置こう'));
-  ok('文言2「縦か横をそろえると消える」', steps[1].title.includes('そろえると消える'));
-  ok('文言3「コンボ」', steps[2].title.includes('コンボ'));
-  ok('文言4「エリアが広がる」', steps[3].title.includes('エリアが広がる'));
+  ok('文言1「白いマスへ置こう」', steps[0].title.includes('白いマスへ置こう'));
+  ok('文言2「縦か横がそろうと消える」', steps[1].title.includes('そろうと消える'));
+  ok('文言3「続けて消すと、雲が広がる」', steps[2].title.includes('雲が広がる'));
+  ok('文言4「なかまの能力」', steps[3].title.includes('なかまの能力'));
   ok('操作チュートリアルでお手本位置が光る',
     await page.evaluate(() => document.querySelectorAll('.target-hint').length) > 0);
   await snap(page, '02-tutorial-place');
@@ -301,7 +301,7 @@ const snap = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.p
   const hoverAt = async (row, col) => {
     await page.mouse.move(
       m0.left + col * m0.unit + dragBox.w / 2,
-      m0.top + row * m0.unit + dragBox.h + m0.unit * 0.55,
+      m0.top + row * m0.unit + dragBox.h / 2,
       { steps: 8 },
     );
     await sleep(130);

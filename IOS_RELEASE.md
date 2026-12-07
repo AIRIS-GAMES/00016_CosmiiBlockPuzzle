@@ -16,7 +16,7 @@ On macOS with Xcode 26 or newer:
 npm run cap:open:ios
 ```
 
-Then use `ios/App/App.xcworkspace` for signing, Archive, and App Store upload.
+Then use `ios/App/App.xcodeproj` for signing, Archive, and App Store upload.
 
 ## App Store values to confirm
 
@@ -25,7 +25,7 @@ Then use `ios/App/App.xcworkspace` for signing, Archive, and App Store upload.
 - iOS deployment target: `15.0`
 - Version: `1`
 - Build: `1`
-- Orientation: portrait for iPhone, portrait/upside-down portrait for iPad
+- Orientation: portrait for iPhone, portrait/upside-down portrait for iPad; iPad is full-screen only
 
 ## Before uploading
 

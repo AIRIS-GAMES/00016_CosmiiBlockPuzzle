@@ -147,7 +147,7 @@ async function drag(page, slot, row, col, hold = false) {
   const m = await metrics(page);
   await page.mouse.move(
     m.left + col * m.unit + box.w / 2,
-    m.top + row * m.unit + box.h + m.unit * 0.55,
+    m.top + row * m.unit + box.h / 2,
     { steps: 10 },
   );
   await sleep(90);
@@ -177,7 +177,7 @@ async function drag(page, slot, row, col, hold = false) {
   // タイトル画面の ▶ を押してから、チュートリアルを最後まで進める
   await page.click('#btnPlay');
   await sleep(450);
-  for (let i = 0; i < 4; i++) { await page.click('#tutorialNext'); await sleep(120); }
+  for (let i = 0; i < 5; i++) { await page.click('#tutorialNext'); await sleep(120); }
 
   console.log('=== 実プレイ経路での検証 ===');
 
@@ -274,6 +274,8 @@ async function drag(page, slot, row, col, hold = false) {
     console.log('      （120手で生存したため、確定手順で終局させて灰色化を確認する）');
     await page.evaluate(async () => {
       window.game.testSetup([[4, 3], [4, 4], [5, 3]], [[4, 4], [5, 3]], ['dot', 'v2']);
+      // キャラの能力が満タンだとピンチで待つので、ゲージを空にしておく
+      for (const c of ['red', 'blue', 'green', 'purpule', 'pink']) window.game.testSetGauge(c, 0);
       await new Promise((r) => setTimeout(r, 150));
       window.game.testPlaceAt(4, 3, 'dot');
     });

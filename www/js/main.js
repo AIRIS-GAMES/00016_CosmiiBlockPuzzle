@@ -1,4 +1,5 @@
 import { Game } from './game.js';
+import { initJpWrap } from './jpwrap.js';
 import { ranking } from './ranking.js';
 import { analytics } from './analytics.js';
 import { COLORS, IMG_RAINBOW, IMG_GRAY, imgSrc } from './config.js';
@@ -46,6 +47,27 @@ async function purgeForeignServiceWorker() {
         /* 解除できなくてもゲームはそのまま動かす */
     }
 }
+/**
+ * 起動時の「AIRIS GAMES」の画面。HTMLに最初から入れてあり、ゲームの準備ができたら少し見せて消す。
+ * タップでとばせる。自動テスト（navigator.webdriver）のときはすぐ消す
+ */
+function hideStudioSplash() {
+    const el = document.getElementById('studioSplash');
+    if (!el)
+        return;
+    const close = () => {
+        if (el.classList.contains('is-out'))
+            return;
+        el.classList.add('is-out');
+        window.setTimeout(() => el.remove(), 500);
+    };
+    if (navigator.webdriver) {
+        el.remove();
+        return;
+    }
+    el.addEventListener('pointerdown', close, { once: true });
+    window.setTimeout(close, 1900);
+}
 function boot() {
     void purgeForeignServiceWorker();
     preloadImages();
@@ -53,6 +75,8 @@ function boot() {
     void ranking.init();
     const game = new Game();
     game.start();
+    initJpWrap();
+    hideStudioSplash();
     // 開発時に触れるよう公開しておく
     window.game = game;
 }

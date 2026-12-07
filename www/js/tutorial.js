@@ -1,10 +1,7 @@
 import { isTutorialDone, markTutorialDone } from './storage.js';
-const STEPS = [
-    { title: '白いマスにCosmiiを置こう', body: '下のCosmiiピースを白いマスへドラッグ' },
-    { title: '縦か横をそろえると消える', body: 'そろったCosmiiが消えてスコアになる' },
-    { title: '続けてそろえるとコンボ', body: '次の手でもそろうとスコアが伸びる' },
-    { title: 'コンボでエリアが広がる', body: '2コンボ以上で置ける場所が増える' },
-];
+import { HOWTO_PAGES, buildIllust } from './howto.js';
+// はじめての人には、あそびかたの中から大事な4枚だけを見せる（フィーバーなどは遊びながら）
+const STEPS = HOWTO_PAGES.filter((p) => ['place', 'clear', 'grow', 'skills'].includes(p.kind));
 /**
  * 初回チュートリアル。
  * 4枚の説明カードのあと、実際にピースを1つ置かせて完了する。
@@ -52,7 +49,13 @@ export class Tutorial {
         this.stepEl.textContent = `${this.index + 1} / ${STEPS.length}`;
         this.titleEl.textContent = step.title;
         this.bodyEl.textContent = step.body;
-        this.nextEl.textContent = this.index === STEPS.length - 1 ? 'やってみる' : 'つぎへ';
+        const ill = document.getElementById('tutorialIllust');
+        if (ill) {
+            ill.textContent = '';
+            ill.appendChild(buildIllust(step.kind));
+        }
+        const label = this.nextEl.querySelector('#tutorialNextLabel') ?? this.nextEl;
+        label.textContent = this.index === STEPS.length - 1 ? 'やってみる' : 'つぎへ';
     }
     advance() {
         if (this.index < STEPS.length - 1) {
@@ -66,6 +69,9 @@ export class Tutorial {
         this.titleEl.textContent = '光っている場所へ置いてみよう';
         this.bodyEl.textContent = '下のCosmiiピースを白いマスへドラッグ';
         this.nextEl.classList.add('hidden');
+        const ill = document.getElementById('tutorialIllust');
+        if (ill)
+            ill.textContent = '';
         this.root.classList.add('tutorial-compact');
         this.host.showPlacementHint();
     }

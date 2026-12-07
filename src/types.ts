@@ -87,6 +87,12 @@ export interface SavedRun {
   readonly comboGuards?: number;
   readonly bonusCoins?: number;
   readonly milestones?: number;
+  /** キャラの能力ゲージ（色 → たまった数） */
+  readonly gauges?: Readonly<Record<string, number>>;
+  /** 満タンに必要な数（エンドレスで使うたびにふえる） */
+  readonly gaugeNeed?: Readonly<Record<string, number>>;
+  /** ハートを使って、次の列消しを待っているか */
+  readonly heart?: boolean;
   /** きょうのチャレンジの日付（通常プレイは無し） */
   readonly daily?: string;
   /** きょうのチャレンジの乱数の状態 */

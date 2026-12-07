@@ -1,6 +1,6 @@
 const GAME_KEY = 'bd6dbe46b743b1b4645a513029228d58';
 const SECRET_KEY = '54095062415fdb9f707fd5d7fd8fc066e58499e4';
-const BUILD = '2.0.0';
+const BUILD = '1';
 class Analytics {
     constructor() {
         this.ready = false;

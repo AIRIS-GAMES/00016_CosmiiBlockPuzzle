@@ -84,8 +84,13 @@ export function pickWeighted<T>(list: readonly T[], weightOf: (item: T) => numbe
   return pickRandom(list);
 }
 
+/** 演出の待ち時間の倍率（テストで速く回すときだけ小さくする） */
+let waitScale = 1;
+export function setWaitScale(n: number): void {
+  waitScale = Math.max(0, n);
+}
 export const wait = (ms: number): Promise<void> =>
-  new Promise((resolve) => window.setTimeout(resolve, ms));
+  new Promise((resolve) => window.setTimeout(resolve, ms * waitScale));
 
 /** 連結成分のサイズを数える（4近傍） */
 export function componentSizes(cells: ReadonlySet<CellKey>): number[] {

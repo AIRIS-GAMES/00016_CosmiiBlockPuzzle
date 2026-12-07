@@ -7,6 +7,13 @@
    盤面の座標・アニメーションは style.css のまま触らない。
    ========================================================== */
 
+/* ロゴ専用：Hachi Maru Pop（手書き風、OFL）。ロゴの12文字だけを切り出したもの
+   作り直し: python tools/build-logo-font.py */
+@font-face{
+  font-family:"CosmiiLogo";
+  src:url("../fonts/hachimaru-logo.woff2") format("woff2");
+  font-display:block;
+}
 @font-face{
   font-family:"CosmiiRounded";
   src:url("../fonts/cosmii-rounded-800.woff2") format("woff2");
@@ -718,12 +725,7 @@ body.is-fever .fever-label{color:#fff27a;-webkit-text-stroke-color:var(--pink-de
 .dock-new span{color:#7d55c2}
 .dock-btn:active{transform:translateY(3px)}
 .dock-btn:active .dock-icon{transform:scale(.92)}
-/* ふだんは少しだけ揺れて「押せる」感じを出す */
-.dock-btn:nth-child(1) .dock-icon{animation:dockIdle 3.2s ease-in-out infinite}
-.dock-btn:nth-child(2) .dock-icon{animation:dockIdle 3.2s ease-in-out -.8s infinite}
-.dock-btn:nth-child(3) .dock-icon{animation:dockIdle 3.2s ease-in-out -1.6s infinite}
-.dock-btn:nth-child(4) .dock-icon{animation:dockIdle 3.2s ease-in-out -2.4s infinite}
-@keyframes dockIdle{0%,100%{rotate:-3deg}50%{rotate:3deg}}
+/* 下のアイコンは止めておく（SVGを動かすと毎フレーム描き直しになって重い） */
 
 /* 右上の設定（ピンクの丸） */
 .title-gear svg{
@@ -1067,3 +1069,1323 @@ body.cloud-star #layerBlob{filter:drop-shadow(0 10px 0 rgba(110,90,190,.32))}
 .rule-list b{white-space:nowrap}
 .rule-chara li{display:flex;align-items:center}
 .rule-chara li b{flex:0 0 auto}
+
+/* ---- performance: run idle animations only where they are visible ---- */
+.fever-track i{animation:none}
+body.is-fever .fever-track i{animation:rainbowSlide 2.4s linear infinite}
+.title-screen.hidden,.title-screen.hidden *,.title-screen.hidden *::before,.title-screen.hidden *::after{animation:none!important}
+body:not(.is-title) #sky *,body:not(.is-title) #sky *::before,body:not(.is-title) #sky *::after{animation-play-state:paused!important}
+.overlay.hidden *,.overlay.hidden *::before,.overlay.hidden *::after{animation:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* ==========================================================
+   キャラの能力（ゲージ式）：盤面と手持ちのあいだ
+   ゲージは動かさない（--p を書き換えるだけ）。満タンのときだけ画像が弾む
+   ========================================================== */
+.skill-bar{
+  position:relative;z-index:11;
+  flex:0 0 auto;
+  display:grid;grid-template-columns:repeat(5,1fr);
+  gap:2px;padding:0 4%;
+}
+.skill-btn{
+  --c:#ff4b5c;--p:0%;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  padding:0;border:0;background:none;font:inherit;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.skill-red{--c:#ff3348}
+.skill-blue{--c:#3aa6f2}
+.skill-green{--c:#7cc23a}
+.skill-purpule{--c:#a956e8}
+.skill-pink{--c:#ff6fae}
+.skill-ring{
+  position:relative;display:grid;place-items:center;
+  width:clamp(42px,11.5vw,56px);height:clamp(42px,11.5vw,56px);
+  border-radius:50%;
+  background:conic-gradient(var(--c) var(--p),rgba(255,255,255,.55) 0);
+  box-shadow:0 3px 0 rgba(60,120,170,.18);
+}
+.skill-ring::before{ /* 内側の白い台 */
+  content:"";position:absolute;inset:4px;border-radius:50%;background:#fff;
+}
+.skill-ring img{
+  position:relative;width:78%;height:78%;object-fit:contain;
+  filter:grayscale(.75) opacity(.6);
+  pointer-events:none;
+}
+.skill-name{
+  margin-top:3px;
+  font-size:clamp(9px,2.5vw,11px);font-weight:900;line-height:1.1;
+  color:#7a8aa0;white-space:nowrap;
+}
+.skill-btn.is-ready .skill-ring{
+  background:var(--c);
+  box-shadow:0 0 0 3px #fff,0 0 14px 2px var(--c),0 3px 0 rgba(60,120,170,.18);
+}
+.skill-btn.is-ready .skill-ring img{filter:none;animation:skillReady 1.1s ease-in-out infinite}
+.skill-btn.is-ready .skill-name{color:var(--c)}
+@keyframes skillReady{50%{transform:translateY(-3px) scale(1.08)}}
+.skill-btn.is-aiming .skill-ring{box-shadow:0 0 0 3px var(--c),0 0 0 6px #fff,0 0 18px 4px var(--c)}
+.skill-btn.is-waiting .skill-name::after{content:"♡";margin-left:1px}
+.skill-btn:active .skill-ring{transform:scale(.93)}
+.skill-hint{
+  /* 流れから外して、能力ボタンのすぐ上に重ねる（盤面の大きさを変えない） */
+  position:absolute;z-index:12;left:50%;bottom:100%;transform:translate(-50%,-6px);
+  white-space:nowrap;padding:4px 12px;border-radius:999px;
+  background:#fff;color:#c8232f;font-size:12px;font-weight:900;
+  box-shadow:0 2px 0 rgba(90,58,46,.12);
+}
+.skill-hint.hidden{display:none}
+/* 場所を選んでいる間：盤面を少し暗くして、範囲だけ見せる */
+body.is-aiming #boardStage{cursor:crosshair}
+body.is-aiming #tray{opacity:.5}
+body.is-aiming .target-hint{background:rgba(255,80,90,.32);border:3px solid #ff4b5c}
+body.is-title .skill-bar,body.is-title .skill-hint{visibility:hidden}
+
+/* ==========================================================
+   タイトル画面：おもちゃ箱風（参考: LINE TOYS のタイトル）
+   ・こい青の空に、ぷっくり黄色の大きなロゴ
+   ・Cosmii が画面のふちから大きくはみ出して浮かぶ
+   ・下から大きなモモがのぞく
+   ========================================================== */
+:root{
+  --toy-ink:#3a1c0c;
+  /* 下からのぞくジトメ：画面幅より大きく、左右と下は画面の外へ切れる（LINE TOYS のくまのように）
+     目の線（画像の上から --peek-eye の位置）を、下のアイコンのすぐ上にそろえる */
+  --peek-w:min(112vw,52vh,600px);
+  /* 鼻のすぐ下（画像の上から --peek-cut）で切り、そこを下のアイコンの上端にそろえる */
+  --peek-cut:.72;
+}
+/* 昼の空だけ、タイトルでは夕焼けのオレンジに（上が濃いオレンジ、下が明るい黄色） */
+body.is-title.sky-day,body.is-title:not([class*="sky-"]){
+  /* 上はうす紫がかったピンク → 桃色 → 下は明るいクリーム（夕方の空らしく、オレンジは控えめに） */
+  background:linear-gradient(180deg,#f3a6a6 0%,#ffbc9a 34%,#ffd2a6 66%,#fff0cf 100%);
+  --cloud-shade:rgba(240,160,150,.45);
+}
+body.is-title.sky-day #sky .cloud,body.is-title:not([class*="sky-"]) #sky .cloud{box-shadow:0 8px 0 var(--cloud-shade)}
+body.is-title.sky-day #sky .twinkle,body.is-title:not([class*="sky-"]) #sky .twinkle{background:#fff}
+body.is-title #sky .cloud-floor{display:none}
+
+.title-screen{
+  justify-content:flex-start;
+  gap:clamp(6px,1.6vh,16px);
+  padding-bottom:calc(var(--dock-h) + var(--safe-b) + 12px);
+}
+.title-hero{flex:0 0 auto;margin-top:clamp(4px,2vh,22px)}
+.title-hero::after{display:none}
+
+/* ---- まわりの飾り（ふちからはみ出す Cosmii と雲） ---- */
+.title-decor{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.decor-chara{
+  position:absolute;
+  filter:drop-shadow(0 6px 0 rgba(150,50,20,.22));
+  animation:decorFloat 5s ease-in-out infinite;
+  user-select:none;-webkit-user-drag:none;
+}
+@keyframes decorFloat{50%{transform:translateY(-7px) rotate(var(--r2,0deg))}}
+.decor-chara.dk1{width:min(38vw,22vh);left:-12%;top:calc(var(--safe-t) + 7%);rotate:-16deg;animation-delay:-.6s}
+.decor-chara.dk2{width:min(22vw,12vh);right:-2%;top:calc(var(--safe-t) + 14%);rotate:18deg;animation-delay:-2.1s}
+.decor-chara.dk3{width:min(32vw,17vh);left:-14%;top:33%;rotate:12deg;animation-delay:-3.2s}
+.decor-chara.dk4{width:min(28vw,15vh);right:-10%;top:28%;rotate:-14deg;animation-delay:-1.4s}
+.decor-chara.dk5{display:none;width:min(15vw,8vh);left:8%;top:58%;rotate:-8deg;opacity:.95;animation-delay:-4s}
+
+.decor-cloud{
+  position:absolute;display:block;
+  width:150px;height:46px;border-radius:999px;background:#fff;
+  box-shadow:0 7px 0 var(--cloud-shade,rgba(170,210,245,.85));
+}
+.decor-cloud::before,.decor-cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.decor-cloud::before{width:70px;height:70px;left:22px;top:-36px}
+.decor-cloud::after{width:52px;height:52px;left:78px;top:-24px}
+.decor-cloud.dcl1{left:-40px;top:calc(var(--safe-t) + 15%);transform:scale(1.15)}
+.decor-cloud.dcl2{right:-50px;top:28%;transform:scale(.8);opacity:.9}
+.decor-cloud.dcl3{left:-30px;top:52%;transform:scale(.6);opacity:.75}
+
+/* 下からのぞく大きなジトメ（顔の下半分は下のアイコンの後ろ、画面の下で切れる） */
+.decor-peek{
+  position:absolute;left:50%;
+  width:var(--peek-w);
+  /* 少し下げて、消えていくところを下のアイコンの後ろに隠す */
+  bottom:calc(var(--dock-h) + var(--safe-b) - 6px - var(--peek-w) * (1 - var(--peek-cut) + .07));
+  /* 鼻の下でふわっと消す（下の半分は見せない） */
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 68%,transparent 77%);
+  mask-image:linear-gradient(180deg,#000 0%,#000 68%,transparent 77%);
+  transform:translateX(-50%);
+  filter:drop-shadow(0 -2px 0 rgba(255,255,255,.4));
+  animation:peekBob 3.2s ease-in-out infinite;
+}
+@keyframes peekBob{50%{transform:translate(-50%,5px)}}
+
+/* ---- ロゴ ---- */
+.title-logo{height:auto;filter:none;display:flex;flex-direction:column;align-items:center}
+.toy-word{
+  position:relative;
+  font-family:var(--font);font-weight:900;
+  font-size:clamp(58px,min(24vw,12.5vh),118px);
+  line-height:1;letter-spacing:-.02em;
+}
+.toy-layer{display:flex;justify-content:center;white-space:nowrap}
+.toy-layer:not(.toy-fill){position:absolute;inset:0}
+.toy-ch{display:inline-block;position:relative;padding:0 .015em}
+/* 落ち影：こげ茶を下へずらす */
+.toy-shadow{translate:0 .09em}
+.toy-shadow .toy-ch{color:var(--toy-ink);-webkit-text-stroke:.2em var(--toy-ink)}
+/* フチ：こげ茶の太い線 */
+.toy-edge .toy-ch{color:var(--toy-ink);-webkit-text-stroke:.2em var(--toy-ink)}
+/* 塗り：上が明るい黄色、下がオレンジ */
+.toy-fill .toy-ch{
+  color:#ffd21f;
+  background:linear-gradient(180deg,#fffbd2 0%,#fff15a 22%,#ffd21f 55%,#f79a12 100%);
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+/* つやの白い点 */
+.toy-fill .toy-ch::after{
+  content:"";position:absolute;left:24%;top:24%;
+  width:.13em;height:.09em;border-radius:50%;
+  background:#fff;opacity:.95;transform:rotate(-30deg);
+  -webkit-text-fill-color:initial;
+}
+.toy-fill .tc-4::after,.toy-fill .tc-5::after{left:18%;top:46%}
+/* 「o」の中のアカマル */
+.toy-o-chara{
+  position:absolute;left:50%;top:58%;
+  width:.62em;height:auto;transform:translate(-50%,-50%) rotate(8deg);
+  filter:drop-shadow(0 .03em 0 var(--toy-ink));
+  -webkit-text-fill-color:initial;
+}
+
+/* 雲の上の「ブロックパズル」 */
+.toy-cloud{
+  position:relative;
+  margin-top:clamp(-6px,-1vh,-2px);
+  padding:.32em .9em .36em;
+  font-family:var(--font);font-weight:900;
+  font-size:clamp(22px,min(8.4vw,4.4vh),40px);
+  line-height:1;
+  background:#fff;border-radius:999px;
+  box-shadow:0 .2em 0 var(--cloud-shade,rgba(160,205,245,.95));
+}
+.toy-cloud::before,.toy-cloud::after{content:"";position:absolute;background:#fff;border-radius:50%;z-index:0}
+.toy-cloud::before{width:1.5em;height:1.5em;left:12%;top:-.55em}
+.toy-cloud::after{width:1.9em;height:1.9em;right:16%;top:-.75em}
+.toy-sub{position:relative;z-index:1;white-space:nowrap;letter-spacing:.02em}
+.toy-sub-edge{position:absolute;left:.9em;right:.9em;top:.32em;color:#6b3a1c;-webkit-text-stroke:.22em #6b3a1c;translate:0 .06em}
+.toy-sub-fill{color:#fff}
+
+/* ---- 今週のベスト：横長のコンパクトなカード ---- */
+.title-card{
+  position:relative;z-index:1;
+  width:min(76%,320px);
+  padding:clamp(6px,1.1vh,10px) 16px clamp(6px,1vh,9px);
+  background:#fffdf3;
+  border:3px solid var(--toy-ink);
+  border-radius:20px;
+  box-shadow:0 5px 0 var(--toy-ink);
+  margin-top:clamp(4px,1vh,10px);
+}
+.card-row{display:flex;align-items:center;justify-content:center;gap:10px}
+.title-card .card-ribbon{
+  position:static;transform:none;translate:none;margin:0;
+  padding:3px 10px;border-radius:999px;-webkit-text-stroke:0;letter-spacing:.04em;
+  background:#2fbf9f;border:0;box-shadow:none;
+  color:#fff;font-size:clamp(11px,3vw,13px);white-space:nowrap;
+}
+.title-card .title-best{font-size:clamp(28px,min(9vw,5vh),40px);line-height:1;margin:0}
+.title-card .title-sub{margin-top:2px;font-size:clamp(11px,3vw,13px)}
+
+/* ---- あそぶ：ロゴと同じ、こげ茶フチのぷっくりボタン ---- */
+.play-btn{
+  position:relative;z-index:2;
+  width:min(72%,300px);
+  border:4px solid var(--toy-ink);
+  background:linear-gradient(180deg,#fff27a 0%,#ffd21f 50%,#f9a21a 100%);
+  box-shadow:inset 0 -6px 0 rgba(214,110,10,.35),0 7px 0 var(--toy-ink);
+}
+.play-btn .play-main{
+  color:#fff;
+  text-shadow:
+    3px 0 0 var(--toy-ink),-3px 0 0 var(--toy-ink),0 3px 0 var(--toy-ink),0 -3px 0 var(--toy-ink),
+    2px 2px 0 var(--toy-ink),-2px 2px 0 var(--toy-ink),2px -2px 0 var(--toy-ink),-2px -2px 0 var(--toy-ink),
+    0 6px 0 var(--toy-ink);
+}
+.play-btn:active{transform:translateY(5px);box-shadow:inset 0 -6px 0 rgba(214,110,10,.35),0 2px 0 var(--toy-ink)}
+.sub-pill{border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink)}
+.sub-row{position:relative;z-index:2}
+
+/* コインと歯車も同じフチに */
+.coin-pill{border-color:var(--toy-ink)!important;box-shadow:0 4px 0 var(--toy-ink)!important}
+.title-card .title-rank{min-height:0;margin-top:1px;font-size:clamp(10px,2.8vw,12px)}
+.title-card .title-rank:empty{display:none}
+
+/* 下のメニュー：薄い緑の丘はなくし、アイコンだけを空（とジトメの顔）の上に置く */
+.title-dock{background:none;box-shadow:none;border-radius:0}
+.title-dock::before{display:none}
+.title-dock .dock-icon{filter:drop-shadow(0 3px 0 rgba(120,40,10,.28))}
+.title-dock .dock-btn span{
+  -webkit-text-stroke:4px #fff;paint-order:stroke fill;
+  text-shadow:0 2px 0 rgba(120,40,10,.25);
+}
+
+/* 下のメニュー：薄い緑の丘はなくし、アイコンだけを空（とジトメの顔）の上に置く */
+.title-dock{background:none;box-shadow:none;border-radius:0}
+.title-dock::before{display:none}
+.title-dock .dock-icon{filter:drop-shadow(0 3px 0 rgba(120,40,10,.28))}
+.title-dock .dock-btn span{
+  -webkit-text-stroke:4px #fff;paint-order:stroke fill;
+  text-shadow:0 2px 0 rgba(120,40,10,.25);
+}
+
+/* 下のアイコン：それぞれにうっすら白い台を敷いて、押せるボタンだと分かるように */
+.title-dock{gap:clamp(4px,1.6vw,10px);justify-content:center}
+.title-dock .dock-btn{
+  flex:1 1 0;max-width:86px;
+  padding:6px 2px 5px;
+  border-radius:18px;
+  background:rgba(255,255,255,.62);
+  border:2px solid rgba(255,255,255,.9);
+  box-shadow:0 4px 0 rgba(150,60,20,.22);
+}
+.title-dock .dock-btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(150,60,20,.22)}
+.title-dock .dock-icon{width:clamp(44px,12.5vw,64px);height:clamp(44px,12.5vw,64px)}
+.title-dock .dock-btn span{font-size:clamp(9.5px,2.7vw,12.5px);-webkit-text-stroke:3px #fff}
+
+/* ---------------------------------------------------------
+   ロゴ：手書き風フォント（Hachi Maru Pop）＋ Cosmii の5色
+   --------------------------------------------------------- */
+.toy-word{font-family:"CosmiiLogo",var(--font);font-weight:400;font-size:clamp(54px,min(21vw,11vh),104px);letter-spacing:0}
+.toy-shadow .toy-ch,.toy-edge .toy-ch{-webkit-text-stroke:.17em var(--toy-ink)}
+/* Cosmii：文字ごとにキャラの色（上が明るく、下が少し濃い） */
+.toy-fill .toy-ch{background:var(--g)}
+.toy-fill .tc-0{--g:linear-gradient(180deg,#ffd0e6,#ff7fb8)}
+.toy-fill .tc-1{--g:linear-gradient(180deg,#fff3a0,#ffc531)}
+.toy-fill .tc-2{--g:linear-gradient(180deg,#c9ecff,#4fb2ff)}
+.toy-fill .tc-3{--g:linear-gradient(180deg,#dbf7a8,#78c83a)}
+.toy-fill .tc-4{--g:linear-gradient(180deg,#ead6ff,#a874ff)}
+.toy-fill .tc-5{--g:linear-gradient(180deg,#ffc9c9,#ff5a63)}
+.toy-fill .toy-ch,.toy-fill .toy-ch{-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.toy-fill .toy-ch::after{width:.1em;height:.07em;left:30%;top:30%}
+.toy-o-chara{width:.58em;top:60%}
+
+/* ブロックパズル：雲の上で1文字ずつカラフルに、こげ茶の細いフチ */
+.toy-cloud{font-family:"CosmiiLogo",var(--font);font-weight:400;font-size:clamp(24px,min(9vw,4.6vh),42px)}
+.toy-sub{display:flex;justify-content:center;gap:.02em}
+.sub-ch{display:inline-block}
+.toy-sub-edge{color:var(--toy-ink);-webkit-text-stroke:.16em var(--toy-ink);translate:0 .05em}
+.toy-sub-fill .sub-ch{-webkit-text-stroke:0}
+.toy-sub-fill .sc-0{color:#ff6fa8}
+.toy-sub-fill .sc-1{color:#ffb21f}
+.toy-sub-fill .sc-2{color:#3ea8f5}
+.toy-sub-fill .sc-3{color:#6cc63a}
+.toy-sub-fill .sc-4{color:#a873ff}
+.toy-sub-fill .sc-5{color:#ff5a63}
+.toy-sub-fill .sc-6{color:#2fbf9f}
+/* 手書き文字は線が細いので、塗りにも同じ色の線を足して太らせる。雲は少し下げて文字を見せる */
+.toy-word{margin-bottom:.2em}
+.toy-cloud{margin-top:0}
+.toy-fill .toy-ch{
+  -webkit-text-fill-color:var(--c);color:var(--c);background:none;
+  -webkit-text-stroke:.07em var(--c);
+}
+.toy-fill .tc-0{--c:#ff86bd}
+.toy-fill .tc-1{--c:#ffc531}
+.toy-fill .tc-2{--c:#52b4ff}
+.toy-fill .tc-3{--c:#7fcc3d}
+.toy-fill .tc-4{--c:#ae7cff}
+.toy-fill .tc-5{--c:#ff616a}
+.toy-shadow .toy-ch,.toy-edge .toy-ch{-webkit-text-stroke:.24em var(--toy-ink)}
+.toy-sub-edge{-webkit-text-stroke:.22em var(--toy-ink)}
+.toy-sub-fill .sub-ch{-webkit-text-stroke:.06em currentColor}
+
+/* 「i」の点：アカマルの目（白目＋大きな黒目＋光） */
+.toy-fill .tc-4::after,.toy-fill .tc-5::after{display:none}
+.toy-eye{
+  position:absolute;left:var(--ex,50%);top:var(--ey,20%);
+  width:.3em;height:.3em;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:#fff;
+  box-shadow:0 0 0 .045em var(--toy-ink);
+}
+.toy-eye::before{ /* 黒目 */
+  content:"";position:absolute;left:50%;top:52%;
+  width:66%;height:66%;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:#1c1210;
+}
+.toy-eye::after{ /* 光 */
+  content:"";position:absolute;left:30%;top:24%;
+  width:26%;height:26%;border-radius:50%;background:#fff;
+}
+
+/* ブロックパズル：後ろの白い雲はなくし、文字だけで立たせる */
+.toy-cloud{background:none;box-shadow:none;padding:0 .2em}
+.toy-cloud::before,.toy-cloud::after{display:none}
+.toy-sub-edge{left:.2em;right:.2em;top:0;-webkit-text-stroke:.26em var(--toy-ink);text-shadow:0 .14em 0 var(--toy-ink)}
+.toy-sub-fill .sub-ch{-webkit-text-stroke:.07em currentColor}
+.toy-cloud{font-size:clamp(28px,min(10.4vw,5.2vh),48px);margin-top:-.15em}
+.toy-eye{top:var(--ey,41%);width:.34em;height:.34em}
+
+/* あそぶの矢印はなくす */
+.play-main::after{content:none;display:none}
+
+/* ==========================================================
+   ストーリーモード
+   ========================================================== */
+body.is-story #hud,body.is-story #boardStage,body.is-story #tray,
+body.is-story #skillBar,body.is-story #stageHud{visibility:hidden}
+
+/* タイトルの「ストーリー」ボタン：ピンクで目立たせる */
+.sub-pill.sub-story{
+  background:linear-gradient(180deg,#ffa9cf,#ff6fa8);color:#fff;
+  font-size:clamp(15px,4.3vw,19px);padding:9px 34px;
+  text-shadow:0 2px 0 rgba(150,30,80,.35);
+}
+
+/* ---- 道のりマップ ---- */
+.story-screen{
+  position:absolute;inset:0;z-index:76;
+  display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#bfe8ff 0%,#e3f6ff 30%,#c8f0a8 62%,#8fd36a 100%);
+  transition:opacity .25s;
+}
+.story-screen.hidden{opacity:0;pointer-events:none}
+.story-screen.map-sunset{background:linear-gradient(180deg,#f3a6a6 0%,#ffc49a 50%,#ffe0b0 100%)}
+.story-top{
+  flex:0 0 auto;
+  display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:6px;
+  padding:calc(var(--safe-t) + 10px) 12px 8px;
+}
+.story-back{
+  width:44px;height:44px;border-radius:50%;
+  display:grid;place-items:center;
+  background:#fffdf3;color:var(--toy-ink);
+  border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+}
+.story-back svg{width:22px;height:22px}
+.story-head{display:flex;align-items:center;justify-content:center;gap:4px}
+.story-title{
+  padding:6px 14px;border-radius:999px;
+  background:#fffdf3;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+  font-weight:900;font-size:clamp(14px,4.2vw,18px);color:var(--toy-ink);white-space:nowrap;
+}
+.chapter-arrow{
+  width:30px;height:30px;border-radius:50%;border:0;
+  background:rgba(255,255,255,.75);color:var(--toy-ink);font-size:22px;font-weight:900;line-height:1;
+}
+.chapter-arrow:disabled{opacity:.25}
+.story-stars{
+  grid-column:1/-1;justify-self:center;
+  font-weight:900;font-size:13px;color:#a0620a;
+  background:rgba(255,255,255,.8);padding:2px 12px;border-radius:999px;
+}
+.story-stars:empty{display:none}
+.story-scroll{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.story-path{
+  position:relative;
+  display:flex;flex-direction:column;align-items:center;
+  gap:14px;padding:16px 0 calc(var(--safe-b) + 40px);
+  /* ステージをつなぐ点線の道 */
+  background:
+    repeating-linear-gradient(180deg,rgba(255,255,255,.9) 0 10px,transparent 10px 22px) center top/8px 100% no-repeat;
+}
+
+/* なかま（ゴール） */
+.story-friend{
+  display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:6px;
+}
+.story-friend img{
+  width:min(34vw,140px);
+  filter:grayscale(.9) brightness(.85) drop-shadow(0 6px 0 rgba(40,90,40,.25));
+}
+.story-friend.is-found img{filter:drop-shadow(0 6px 0 rgba(40,90,40,.25))}
+.story-friend span{
+  padding:4px 12px;border-radius:999px;background:#fff;color:var(--toy-ink);
+  border:3px solid var(--toy-ink);font-weight:900;font-size:13px;
+}
+
+/* ステージのボタン（左右にジグザグ） */
+.stage-node{
+  position:relative;
+  width:68px;height:68px;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 35% 30%,#fff7c2,#ffd21f 60%,#f6a419);
+  border:4px solid var(--toy-ink);box-shadow:0 5px 0 var(--toy-ink);
+  color:var(--toy-ink);font:inherit;
+}
+.stage-node.lane-0{translate:-90px 0}
+.stage-node.lane-1{translate:0 0}
+.stage-node.lane-2{translate:90px 0}
+.stage-node b{font-size:24px;font-weight:900;line-height:1}
+.stage-node .node-stars{
+  position:absolute;bottom:-15px;left:50%;translate:-50% 0;
+  font-size:13px;letter-spacing:-1px;color:#ffb300;white-space:nowrap;
+  -webkit-text-stroke:2.5px var(--toy-ink);paint-order:stroke fill;
+}
+.stage-node.has-talk::after{
+  content:"💬";position:absolute;top:-10px;right:-10px;font-size:18px;
+}
+.stage-node.is-locked{background:#d9dde3;box-shadow:0 5px 0 #8a8f99;border-color:#8a8f99}
+.stage-node.is-locked b{font-size:20px}
+.stage-node.is-current{animation:nodeBounce 1.2s ease-in-out infinite}
+@keyframes nodeBounce{50%{transform:translateY(-6px) scale(1.06)}}
+.stage-node:active:not(:disabled){transform:translateY(4px)}
+
+.story-soon{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:20vh}
+.story-soon img{width:40vw;filter:grayscale(1) brightness(1.1) opacity(.6)}
+.story-soon p{font-weight:900;color:var(--toy-ink);background:#fff;padding:8px 16px;border-radius:999px}
+
+/* ---- ステージパネル・結果 ---- */
+.stage-panel-stars,.clear-stars{text-align:center;font-size:28px;color:#ffb300;letter-spacing:2px;
+  -webkit-text-stroke:3px var(--toy-ink);paint-order:stroke fill}
+.stage-panel-goal{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:6px 0 10px;padding:10px 12px;border-radius:16px;
+  background:#fff4d6;border:3px solid var(--toy-ink);
+  font-weight:900;font-size:16px;color:var(--toy-ink);
+}
+.goal-icon{width:34px;height:34px;object-fit:contain;flex:0 0 auto}
+span.goal-icon{
+  display:grid;place-items:center;border-radius:50%;
+  background:#ff8a3c;color:#fff;font-size:15px;font-weight:900;border:2.5px solid var(--toy-ink);
+}
+span.goal-icon.goal-lines{background:#3ea8f5}
+span.goal-icon.goal-area{background:#7fcc3d}
+.clear-stars i{display:inline-block;color:#d9d2c5;font-style:normal;margin:0 2px;font-size:44px}
+.clear-stars i.is-on{color:#ffc21a;animation:starPop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes starPop{0%{transform:scale(0) rotate(-40deg)}100%{transform:scale(1)}}
+
+/* ---- ステージ中の上の表示 ---- */
+.stage-hud{display:none}
+body.is-stage .stage-hud{
+  display:flex;justify-content:center;gap:10px;
+  position:relative;z-index:12;flex:0 0 auto;margin:2px 0 0;
+}
+.stage-goal,.stage-moves{
+  display:flex;align-items:center;gap:6px;
+  padding:3px 12px 3px 5px;border-radius:999px;
+  background:#fffdf3;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+  font-weight:900;font-size:15px;color:var(--toy-ink);
+}
+.stage-goal .goal-icon{width:28px;height:28px}
+.stage-goal.is-done{background:#d9f7c0}
+.stage-moves{padding:3px 14px}
+.stage-moves b{font-size:20px;margin:0 2px;color:#e8573a}
+.stage-hud.is-low .stage-moves{background:#ffe0d6;animation:lowPulse .8s ease-in-out infinite}
+@keyframes lowPulse{50%{transform:scale(1.07)}}
+/* ステージ中はフィーバーのゲージを残し、週間ベストの欄はステージ番号に */
+body.is-stage .hud-coins{display:none}
+
+/* ---- 会話 ---- */
+.talk{
+  position:absolute;inset:0;z-index:90;
+  display:flex;flex-direction:column;justify-content:flex-end;
+  padding:0 4% calc(var(--safe-b) + 24px);
+  background:linear-gradient(180deg,transparent 40%,rgba(40,20,10,.35));
+  transition:opacity .2s;
+}
+.talk.hidden{opacity:0;pointer-events:none}
+.talk-box{
+  position:relative;
+  min-height:120px;padding:26px 18px 18px 112px;
+  background:#fffdf3;border:4px solid var(--toy-ink);border-radius:22px;
+  box-shadow:0 6px 0 var(--toy-ink);
+}
+.talk.is-narr .talk-box,.talk.is-voice .talk-box{padding-left:18px}
+.talk.is-narr .talk-box{background:#fff4d6;text-align:center}
+.talk-face{
+  position:absolute;left:6px;bottom:8px;width:100px;height:100px;object-fit:contain;
+  filter:drop-shadow(0 4px 0 rgba(58,28,12,.2));
+}
+.talk-face.hidden{display:none}
+.talk-name{
+  position:absolute;left:104px;top:-16px;
+  padding:3px 14px;border-radius:999px;
+  background:#ff6fa8;color:#fff;border:3px solid var(--toy-ink);
+  font-weight:900;font-size:14px;
+}
+.talk[data-who="blue"] .talk-name{background:#3ea8f5}
+.talk[data-who="green"] .talk-name{background:#6cc63a}
+.talk[data-who="red"] .talk-name{background:#ff5a63}
+.talk[data-who="purpule"] .talk-name{background:#a873ff}
+.talk.is-voice .talk-name{left:14px;background:#7a7a8c}
+.talk-name.hidden{display:none}
+.talk-text{margin:0;font-weight:800;font-size:clamp(15px,4.2vw,18px);line-height:1.55;color:var(--toy-ink)}
+.talk-text.pop{animation:talkPop .22s ease-out}
+@keyframes talkPop{0%{opacity:0;transform:translateY(6px)}}
+.talk-next{position:absolute;right:16px;bottom:8px;color:#ff6fa8;font-size:12px;animation:talkNext .9s ease-in-out infinite}
+@keyframes talkNext{50%{transform:translateY(3px)}}
+.talk-skip{
+  position:absolute;right:4%;top:calc(var(--safe-t) + 14px);
+  padding:6px 14px;border-radius:999px;border:3px solid var(--toy-ink);
+  background:#fffdf3;color:var(--toy-ink);font-weight:900;font-size:13px;
+}
+/* マップの背景は、アプリ枠の外（上下の余白）までのばす */
+.story-screen::before{content:"";position:fixed;inset:0;z-index:-1;background:inherit}
+.story-scroll{touch-action:pan-y}
+.talk::before{content:"";position:fixed;inset:0;z-index:-1;background:rgba(40,20,10,.12)}
+.talk-skip{top:auto;bottom:calc(var(--safe-b) + 24px + 150px)}
+
+/* ==========================================================
+   ストーリーマップ：空に浮かぶ島を吊り橋でつなぐ
+   ========================================================== */
+.story-screen.map-meadow{background:linear-gradient(180deg,#7cc8f5 0%,#a8dcfa 45%,#d6f0ff 100%)}
+.story-path{background:none;gap:6px;padding:20px 0 calc(var(--safe-b) + 60px)}
+.story-bridges{position:absolute;left:0;top:0;z-index:0;pointer-events:none;overflow:visible}
+.bridge .planks{fill:none;stroke:#b07a43;stroke-width:12;stroke-dasharray:5 4;opacity:.45}
+.bridge .rope{fill:none;stroke:#7a5230;stroke-width:2.5;opacity:.35}
+.bridge.is-open .planks{opacity:1}
+.bridge.is-open .rope{opacity:.9}
+
+.map-cloud{
+  position:absolute;z-index:0;display:block;width:120px;height:36px;border-radius:999px;
+  background:#fff;opacity:.85;box-shadow:0 6px 0 rgba(150,200,240,.6);pointer-events:none;
+}
+.map-cloud::before,.map-cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.map-cloud::before{width:54px;height:54px;left:18px;top:-28px}
+.map-cloud::after{width:40px;height:40px;left:62px;top:-18px}
+.map-cloud.is-left{left:-34px}
+.map-cloud.is-right{right:-30px;transform:scale(.8)}
+
+/* 浮島のステージ */
+.stage-node{
+  position:relative;z-index:1;
+  width:132px;height:118px;padding:0;
+  background:none;border:0;border-radius:0;box-shadow:none;
+  display:block;
+}
+.stage-node.lane-0{translate:-88px 0}
+.stage-node.lane-2{translate:88px 0}
+.stage-node .island{position:absolute;inset:0 0 auto 0;width:100%;height:auto;
+  filter:drop-shadow(0 8px 0 rgba(40,90,140,.18))}
+.stage-node.is-locked .island{filter:grayscale(.85) brightness(1.08) opacity(.75)}
+.stage-node.is-locked{background:none;box-shadow:none}
+.node-badge{
+  position:absolute;left:50%;top:14px;translate:-50% 0;
+  width:44px;height:44px;border-radius:50%;
+  display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#fff7c2,#ffd21f 60%,#f6a419);
+  border:3.5px solid var(--toy-ink);box-shadow:0 4px 0 var(--toy-ink);
+  font-weight:900;font-size:20px;color:var(--toy-ink);
+}
+.stage-node.is-locked .node-badge{background:#e3e6ea;border-color:#8a8f99;box-shadow:0 4px 0 #8a8f99}
+.stage-node.is-locked .node-badge::before{
+  content:"";width:14px;height:12px;border-radius:3px;background:#8a8f99;margin-top:6px;
+  box-shadow:0 -8px 0 -3px transparent;
+}
+.stage-node.is-locked .node-badge::after{
+  content:"";position:absolute;width:10px;height:9px;border:3px solid #8a8f99;border-bottom:0;
+  border-radius:8px 8px 0 0;top:8px;
+}
+.stage-node .node-stars{
+  position:absolute;left:50%;bottom:-6px;top:auto;translate:-50% 0;
+  display:flex;gap:1px;font-size:20px;letter-spacing:0;
+  -webkit-text-stroke:0;
+}
+.node-stars i{
+  font-style:normal;color:#cfd6df;
+  -webkit-text-stroke:3px var(--toy-ink);paint-order:stroke fill;
+}
+.node-stars i:nth-child(2){translate:0 5px}
+.node-stars i.is-on{color:#ffc21a}
+.stage-node.is-locked .node-stars{display:none}
+.stage-node.has-talk::after{top:6px;right:8px}
+.stage-node.is-current{animation:none}
+.node-hero{
+  position:absolute;left:4px;top:-6px;width:52px;height:auto;
+  filter:drop-shadow(0 4px 0 rgba(58,28,12,.2));
+  animation:heroHop 1.1s ease-in-out infinite;
+}
+@keyframes heroHop{50%{transform:translateY(-8px)}}
+.stage-node:active:not(:disabled) .island{transform:translateY(3px)}
+
+/* なかまの島 */
+.story-friend{position:relative;z-index:1;width:190px;height:180px;margin-bottom:0}
+.story-friend .island-big{position:absolute;left:0;right:0;top:40px;width:100%;height:auto;
+  filter:drop-shadow(0 10px 0 rgba(40,90,140,.18))}
+.story-friend .friend-chara{
+  position:absolute;left:50%;top:0;translate:-50% 0;width:96px;
+  filter:grayscale(.9) brightness(.8) drop-shadow(0 6px 0 rgba(40,90,40,.25));
+}
+.story-friend.is-found .friend-chara{filter:drop-shadow(0 6px 0 rgba(40,90,40,.25))}
+.story-friend .friend-tag{
+  position:absolute;left:50%;bottom:-4px;translate:-50% 0;white-space:nowrap;
+  padding:4px 12px;border-radius:999px;background:#fff;color:var(--toy-ink);
+  border:3px solid var(--toy-ink);font-weight:900;font-size:13px;
+}
+.story-friend img:not(.friend-chara){display:none}
+.stage-node .island,.story-friend .island-big{overflow:visible}
+
+/* ---- 1画面に10ステージ：島は絶対配置、スクロールなし ---- */
+.story-scroll{overflow:hidden;display:flex}
+.story-path{
+  flex:1 1 auto;display:block;position:relative;
+  margin:0 0 calc(var(--safe-b) + 10px);padding:0;
+}
+.stage-node{
+  position:absolute;translate:-50% -50%;
+  width:min(25vw,12.5vh,120px);height:auto;aspect-ratio:160/130;
+}
+.stage-node.lane-0,.stage-node.lane-2{translate:-50% -50%}
+.stage-node .island{position:absolute;inset:0;width:100%;height:100%}
+.node-badge{top:4%;width:min(9vw,4.4vh);height:min(9vw,4.4vh);font-size:min(4.6vw,2.3vh);border-width:3px;box-shadow:0 3px 0 var(--toy-ink)}
+.stage-node .node-stars{bottom:-8%;font-size:min(4.4vw,2.2vh)}
+.node-stars i{-webkit-text-stroke:2.5px var(--toy-ink)}
+.node-hero{width:42%;left:-6%;top:-22%}
+.stage-node.has-talk::after{top:-4%;right:-2%;font-size:min(4.4vw,2.2vh)}
+.story-friend{
+  position:absolute;translate:-50% -50%;margin:0;
+  width:min(36vw,18vh,170px);height:min(34vw,17vh,160px);
+}
+.story-friend .island-big{top:34%}
+.story-friend .friend-chara{width:52%}
+.story-friend .friend-tag{bottom:-14%;font-size:min(3.3vw,1.6vh);padding:3px 10px}
+.map-cloud{transform:scale(.75)}
+.map-cloud.is-right{transform:scale(.6)}
+
+/* ---- 編ごとのマップの色（空と浮島） ---- */
+.story-screen.map-sunset{
+  background:linear-gradient(180deg,#f59a7a 0%,#ffbf8a 45%,#ffe2b4 100%);
+  --isl-top:#e9a65a;--isl-rim:#c47a35;--isl-hi:#f5c27a;
+  --isl-cliff:#a8503a;--isl-cliff-d:#7f3628;--isl-cliff-m:#934331;--isl-cliff-dd:#6a2c20;
+  --isl-stone:#e8c2a0;--isl-stone-l:#f2d6bc;
+  --isl-tree1:#ff9a3c;--isl-tree2:#ffb85a;--isl-tree3:#ffd27a;
+}
+.story-screen.map-sakura{
+  background:linear-gradient(180deg,#ffd3e4 0%,#ffe6ef 45%,#fff6f0 100%);
+  --isl-top:#a6dc78;--isl-rim:#7cbf55;--isl-hi:#c2ea98;
+  --isl-cliff:#c98f72;--isl-cliff-d:#a8705a;--isl-cliff-m:#b77f66;--isl-cliff-dd:#93604c;
+  --isl-stone:#ffd0e2;--isl-stone-l:#ffe2ee;
+  --isl-tree1:#ff9cc5;--isl-tree2:#ffb8d6;--isl-tree3:#ffd6e8;
+}
+.story-screen.map-night{
+  background:
+    radial-gradient(2px 2px at 12% 18%,#fff 50%,transparent 51%),
+    radial-gradient(2px 2px at 78% 12%,#fff 50%,transparent 51%),
+    radial-gradient(1.5px 1.5px at 40% 34%,#fff 50%,transparent 51%),
+    radial-gradient(2px 2px at 88% 52%,#fff 50%,transparent 51%),
+    radial-gradient(1.5px 1.5px at 20% 70%,#fff 50%,transparent 51%),
+    radial-gradient(2px 2px at 62% 82%,#fff 50%,transparent 51%),
+    linear-gradient(180deg,#1f2456 0%,#3a3a86 50%,#6a5aa8 100%);
+  --isl-top:#8f7ce0;--isl-rim:#6450b8;--isl-hi:#b2a4f0;
+  --isl-cliff:#433a86;--isl-cliff-d:#2f2866;--isl-cliff-m:#3a3278;--isl-cliff-dd:#241f52;
+  --isl-stone:#9fe2ff;--isl-stone-l:#c8f0ff;
+  --isl-tree1:#c7b2ff;--isl-tree2:#ddd0ff;--isl-tree3:#fff3a8;
+}
+.story-screen.map-night .map-cloud{opacity:.25}
+.story-screen.map-night .story-stars{background:rgba(255,255,255,.9)}
+.story-screen.map-wind{
+  background:linear-gradient(180deg,#b9c9de 0%,#d8e4f0 45%,#f0f5fa 100%);
+  --isl-top:#f4f9ff;--isl-rim:#c4d6ec;--isl-hi:#ffffff;
+  --isl-cliff:#9eaec6;--isl-cliff-d:#7f8fa8;--isl-cliff-m:#8d9db6;--isl-cliff-dd:#6c7a92;
+  --isl-stone:#dfe8f4;--isl-stone-l:#eef4fa;
+  --isl-tree1:#cfe2f7;--isl-tree2:#e2eefa;--isl-tree3:#ffffff;
+}
+.talk[data-who="wind"] .talk-name{background:#7fa6d6}
+.story-friend .friend-chara[src*="chara-wind"]{width:62%}
+
+/* ==========================================================
+   手描きアイコン（Asset/icons/*.svg）
+   ========================================================== */
+img.dock-icon{object-fit:contain}
+.btn .btn-icon{width:1.5em;height:1.5em;object-fit:contain}
+.btn .btn-icon-end{margin-left:2px}
+.story-back img{width:28px;height:28px}
+.coin-pill-shop{display:inline-flex;align-items:center;gap:3px}
+.coin-pill-shop img{width:18px;height:18px}
+.toggle > span{display:inline-flex;align-items:center;gap:6px}
+.toggle-icon{width:26px;height:26px}
+.toggle:has(input:checked) .sound-off,.toggle:not(:has(input:checked)) .sound-on{display:none}
+.game-link{display:inline-flex;align-items:center;gap:4px}
+.game-link-icon{width:16px;height:16px}
+.clear-popper{display:block;width:64px;height:64px;margin:-4px auto -6px;animation:popperIn .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes popperIn{0%{transform:scale(0) rotate(-30deg)}}
+
+/* ---- 手描きアイコン（PNG）---- */
+img.dock-icon{width:clamp(48px,13.5vw,68px);height:clamp(48px,13.5vw,68px)}
+#hud .gear,.title-gear{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+.gear-img{display:block;width:clamp(44px,12vw,56px);height:clamp(44px,12vw,56px);
+  filter:drop-shadow(0 3px 0 rgba(90,40,30,.25));transition:transform .15s}
+.gear:active .gear-img,.title-gear:active .gear-img{transform:scale(.9) rotate(25deg)}
+.title-gear svg{display:none}
+.story-back{width:auto;height:auto;padding:0;background:none;border:0;box-shadow:none;border-radius:0}
+.story-back img{width:clamp(56px,15vw,68px);height:auto;filter:drop-shadow(0 3px 0 rgba(90,40,30,.2))}
+.story-top{grid-template-columns:72px 1fr 72px}
+.sub-pill.sub-story{display:inline-flex;align-items:center;gap:6px;padding-left:16px}
+.sub-pill.sub-story img{width:34px;height:34px;margin:-8px 0}
+.panel-hero{display:block;width:88px;height:88px;margin:-52px auto -8px;filter:drop-shadow(0 4px 0 rgba(90,40,30,.2))}
+/* 会話のあるステージの印 */
+.stage-node.has-talk::after{
+  content:"";width:min(8vw,4vh);height:min(8vw,4vh);
+  background:url("../Asset/icons/social.png") center/contain no-repeat;
+}
+
+/* ストーリーでまだなかまになっていないキャラの能力 */
+.skill-btn.is-locked .skill-ring{background:rgba(255,255,255,.45);box-shadow:none}
+.skill-btn.is-locked .skill-ring img{filter:grayscale(1) brightness(.6) opacity(.35)}
+.skill-btn.is-locked .skill-ring::after{
+  content:"？";position:absolute;inset:0;display:grid;place-items:center;
+  font-weight:900;font-size:clamp(16px,4.6vw,22px);color:#8a8f99;
+}
+.skill-btn.is-locked .skill-name{color:#aab0b8}
+
+/* ==========================================================
+   ゲーム画面：タイトルと同じ「おもちゃ箱」のこげ茶フチにそろえる
+   ・ばらばらだった色（金・ミント・プラム）を、こげ茶のフチ＋クリームに統一
+   ・盤面にうっすらマス目を出して、置ける場所を見やすく
+   ========================================================== */
+.hud-best{
+  background:#fffdf3;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+  border-radius:16px;
+}
+.hud-label{color:#8a5a3a;font-weight:900}
+.hud-value{color:var(--toy-ink)}
+.score{
+  color:#ffd21f;
+  -webkit-text-stroke:8px var(--toy-ink);paint-order:stroke fill;
+  text-shadow:0 5px 0 var(--toy-ink);
+  letter-spacing:.02em;
+}
+.fever-track{
+  height:clamp(14px,3.4vw,18px);padding:2px;
+  background:#fff4d6;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+  border-radius:999px;
+}
+.fever-track i{border-radius:999px}
+.fever-label{color:#fff;-webkit-text-stroke:3px var(--toy-ink);font-weight:900}
+body.is-fever .fever-label{color:#ffd21f;-webkit-text-stroke-color:var(--toy-ink)}
+.rescue-btn{
+  border:3px solid var(--toy-ink);
+  box-shadow:0 4px 0 var(--toy-ink);
+}
+.rescue-btn svg{stroke:var(--toy-ink);stroke-width:1.2}
+.rescue-btn b{border-color:var(--toy-ink)}
+.rescue-btn.is-urgent{box-shadow:0 4px 0 var(--toy-ink)}
+.rescue-btn.is-urgent svg{stroke:var(--toy-ink)}
+
+/* 盤面：雲のまわりにこげ茶のフチ、中にうっすらマス目 */
+#layerBlob{
+  filter:
+    drop-shadow(6px 0 0 var(--toy-ink)) drop-shadow(-6px 0 0 var(--toy-ink))
+    drop-shadow(0 6px 0 var(--toy-ink)) drop-shadow(0 -6px 0 var(--toy-ink))
+    drop-shadow(0 14px 0 rgba(58,28,12,.22));
+}
+body.cloud-candy #layerBlob,body.cloud-mint #layerBlob,body.cloud-star #layerBlob{
+  filter:
+    drop-shadow(6px 0 0 var(--toy-ink)) drop-shadow(-6px 0 0 var(--toy-ink))
+    drop-shadow(0 6px 0 var(--toy-ink)) drop-shadow(0 -6px 0 var(--toy-ink))
+    drop-shadow(0 14px 0 rgba(58,28,12,.22));
+}
+.blob-cell::after{
+  content:"";position:absolute;inset:9px;border-radius:22px;
+  background:rgba(120,160,200,.10);
+  box-shadow:inset 0 3px 0 rgba(90,130,170,.12);
+}
+#layerShadow{display:none}
+
+/* 能力ボタン：こげ茶のフチ */
+.skill-btn:not(.is-locked) .skill-ring{box-shadow:0 0 0 3px var(--toy-ink),0 4px 0 3px var(--toy-ink)}
+.skill-btn.is-ready .skill-ring{box-shadow:0 0 0 3px var(--toy-ink),0 4px 0 3px var(--toy-ink),0 0 16px 6px var(--c)}
+.skill-name{color:#8a5a3a;font-weight:900}
+.skill-btn.is-ready .skill-name{color:var(--toy-ink)}
+.skill-btn.is-locked .skill-ring{box-shadow:0 0 0 3px rgba(58,28,12,.25)}
+
+/* 手持ちのトレイ */
+#tray::before{
+  background:#fffdf3;
+  border:3.5px solid var(--toy-ink);
+  box-shadow:inset 0 -6px 0 #ffeec4,0 5px 0 var(--toy-ink);
+}
+
+/* ==========================================================
+   文字をつぶさない
+   ・小さい文字に太いフチをつけると、濁点やカタカナの線がつぶれる
+   ・ボタンとパネルの見出しはフチをやめて、こげ茶や白の文字＋うすい影に
+   ・大きな見出し（ロゴ・スコア・あそぶ）だけフチを残す
+   ========================================================== */
+.btn,.btn *{-webkit-text-stroke:0!important}
+.btn{text-shadow:none}
+.btn.primary,.btn.primary *{color:var(--toy-ink)!important;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.btn.revive,.btn.revive *{color:#fff!important;text-shadow:0 2px 0 rgba(120,40,70,.35)}
+.panel-title{-webkit-text-stroke:0!important;color:#fff;text-shadow:0 2px 0 rgba(20,100,90,.45)}
+.title-dock .dock-btn span{-webkit-text-stroke:0!important;color:var(--toy-ink)!important;text-shadow:none!important;font-weight:900}
+.fever-label{-webkit-text-stroke:0!important;color:var(--toy-ink)!important;font-size:clamp(10px,2.8vw,12px);font-weight:900}
+body.is-fever .fever-label{color:#d6336c!important}
+.play-btn .play-main{-webkit-text-stroke:0!important}
+.toy-sub-edge{-webkit-text-stroke:.17em var(--toy-ink)!important;text-shadow:0 .1em 0 var(--toy-ink)}
+.score{-webkit-text-stroke:7px var(--toy-ink)}
+.title-card .title-best{-webkit-text-stroke:6px var(--plum)}
+
+/* ==========================================================
+   能力ボタン：画面のいちばん下（親指の近く）に、なかまの台として並べる
+   ========================================================== */
+.skill-bar{
+  margin:0 3% calc(var(--safe-b) + 8px);
+  padding:8px 4px 6px;
+  background:#fffdf3;border:3px solid var(--toy-ink);border-radius:22px;
+  box-shadow:0 4px 0 var(--toy-ink);
+}
+#tray{padding-bottom:clamp(4px,1vh,10px);height:clamp(92px,16.5vh,170px)}
+#tray::before{bottom:2%}
+.skill-ring{width:clamp(44px,12vw,54px);height:clamp(44px,12vw,54px)}
+.skill-name{font-size:clamp(10px,2.8vw,12px);color:var(--toy-ink);margin-top:5px;-webkit-text-stroke:0}
+.skill-btn.is-locked .skill-name{color:#b0a89c}
+/* 効果のしるし（3×3・十字・+3・ミニ・×3） */
+.skill-badge{
+  position:absolute;right:-8px;top:-6px;z-index:2;
+  padding:1px 5px;border-radius:999px;
+  background:var(--c);color:#fff;border:2px solid var(--toy-ink);
+  font-style:normal;font-weight:900;font-size:clamp(9px,2.5vw,11px);line-height:1.3;white-space:nowrap;
+}
+.skill-btn.is-locked .skill-badge{background:#cfc8bd}
+/* 説明のふきだし（能力バーの上） */
+.skill-hint{
+  bottom:calc(100% + 8px);transform:translateX(-50%);
+  max-width:92vw;white-space:normal;text-align:center;
+  padding:8px 14px;border-radius:16px;
+  background:#fffdf3;color:var(--toy-ink);border:3px solid var(--toy-ink);
+  box-shadow:0 3px 0 var(--toy-ink);
+  font-size:clamp(12px,3.4vw,14px);line-height:1.45;font-weight:800;
+}
+.skill-hint b{color:#e0457b}
+.skill-hint::after{
+  content:"";position:absolute;left:50%;bottom:-9px;translate:-50% 0;
+  border:8px solid transparent;border-top-color:var(--toy-ink);border-bottom:0;
+}
+.skill-hint{left:2%;right:2%;transform:none;max-width:none}
+.skill-hint::after{left:var(--ax,50%)}
+
+/* 能力ボタンは顔とゲージだけ（文字なし）。説明は押したときのふきだしと「きろく」のルールに */
+.skill-name,.skill-badge{display:none}
+.skill-bar{padding:8px 4px}
+.skill-ring{width:clamp(48px,13vw,58px);height:clamp(48px,13vw,58px)}
+
+/* ==========================================================
+   起動時のスタジオロゴ「AIRIS GAMES」
+   ========================================================== */
+.studio-splash{
+  position:fixed;inset:0;z-index:1000;
+  display:grid;place-items:center;
+  background:#fff;
+  transition:opacity .45s ease;
+}
+.studio-splash.is-out{opacity:0;pointer-events:none}
+.studio-logo{display:flex;flex-direction:column;align-items:center;gap:6px;font-family:var(--font)}
+.studio-word{position:relative;display:flex;gap:.04em;font-weight:900;font-size:clamp(52px,17vw,96px);line-height:1;letter-spacing:.02em}
+.studio-word i{
+  font-style:normal;display:inline-block;
+  background:linear-gradient(180deg,#ff8fc0 0%,#ff6fa8 45%,#7fc4ff 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:studioPop .5s cubic-bezier(.2,1.6,.4,1) both;
+}
+.studio-word i:nth-child(1){animation-delay:.05s}
+.studio-word i:nth-child(2){animation-delay:.12s}
+.studio-word i:nth-child(3){animation-delay:.19s}
+.studio-word i:nth-child(4){animation-delay:.26s}
+.studio-word i:nth-child(5){animation-delay:.33s}
+@keyframes studioPop{0%{opacity:0;transform:translateY(18px) scale(.6)}100%{opacity:1;transform:none}}
+.studio-spark{
+  position:absolute;right:-.32em;top:-.12em;width:.34em;height:.34em;
+  background:#ffd34d;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  animation:studioSpark .6s .55s cubic-bezier(.2,1.6,.4,1) both;
+}
+@keyframes studioSpark{0%{opacity:0;transform:scale(0) rotate(-90deg)}100%{opacity:1;transform:none}}
+.studio-sub{
+  font-weight:900;font-size:clamp(16px,5vw,26px);letter-spacing:.5em;padding-left:.5em;
+  color:#9aa3b5;animation:studioPop .5s .45s ease-out both;
+}
+@media (prefers-reduced-motion:reduce){.studio-word i,.studio-spark,.studio-sub{animation:none}}
+
+/* ==========================================================
+   プレイ画面：上をコンパクトにして、盤面をできるだけ大きく
+   1段目：[ベスト] [スコア] [設定]   2段目：[フィーバー────────] [シャッフル]
+   ========================================================== */
+#hud{
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  grid-template-areas:"best score gear" "fever fever shuffle";
+  align-items:center;column-gap:8px;row-gap:6px;
+  padding:calc(var(--safe-t) + 8px) 4% 2px;
+}
+.hud-best{
+  grid-area:best;justify-self:start;
+  display:inline-flex;flex-direction:row;align-items:baseline;gap:6px;
+  padding:5px 12px;border-radius:999px;white-space:nowrap;
+}
+.hud-label{font-size:clamp(10px,2.8vw,12px);letter-spacing:.04em}
+.hud-value{font-size:clamp(15px,4.4vw,19px)}
+.hud-coins{display:none!important}
+#btnSettings{grid-area:gear;justify-self:end}
+#btnSettings .gear-img{width:clamp(38px,10.5vw,46px);height:clamp(38px,10.5vw,46px)}
+.hud-center{grid-area:score;margin:0;position:relative}
+.score{font-size:clamp(34px,10vw,52px);-webkit-text-stroke:6px var(--toy-ink);text-shadow:0 4px 0 var(--toy-ink)}
+.combo-badge{position:absolute;left:50%;top:100%;translate:-50% 0;margin:0;white-space:nowrap;z-index:3}
+.fever-meter{
+  grid-area:fever;width:auto;margin:0;
+  display:flex;align-items:center;gap:6px;
+}
+.fever-track{flex:1 1 auto;height:clamp(14px,3.6vw,18px)}
+.fever-label{order:-1;margin:0;white-space:nowrap}
+.rescue-btn{
+  grid-area:shuffle;justify-self:end;
+  position:relative;right:auto;bottom:auto;
+  width:clamp(38px,10.5vw,46px);height:clamp(38px,10.5vw,46px);
+}
+.rescue-btn b{top:-6px;right:-6px}
+body.is-stage .stage-hud{margin:4px 0 0}
+
+/* 盤面のフチ：重いフィルターをやめ、影のセルを太らせてこげ茶のフチにする */
+#layerBlob,body.cloud-candy #layerBlob,body.cloud-mint #layerBlob,body.cloud-star #layerBlob{filter:none}
+#layerShadow{display:block}
+.blob-shadow{
+  background:var(--toy-ink);opacity:1;
+  box-shadow:0 0 0 7px var(--toy-ink),0 14px 0 7px var(--toy-ink);
+}
+
+/* ==========================================================
+   タイトル：「あそぶ」と「ストーリー」を同じ幅で横に並べる
+   ========================================================== */
+.title-actions{display:flex;gap:10px;width:min(90%,380px);justify-content:center}
+.title-actions .play-btn,.title-actions .sub-story{
+  flex:1 1 0;width:auto;min-width:0;margin:0;
+  height:clamp(58px,8.4vh,72px);border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.title-actions .sub-story{
+  font-size:clamp(17px,4.8vw,22px);padding:0 10px;
+  border:4px solid var(--toy-ink);box-shadow:inset 0 -6px 0 rgba(200,60,120,.3),0 7px 0 var(--toy-ink);
+}
+.title-actions .sub-story img{width:36px;height:36px;margin:0}
+.title-actions .play-btn .play-main{font-size:clamp(20px,5.6vw,26px)}
+.fever-meter{justify-self:stretch;width:100%}
+.title-actions .sub-story{white-space:nowrap;font-size:clamp(16px,4.4vw,20px);gap:4px}
+.title-actions .sub-story img{width:30px;height:30px}
+/* 2段目はフィーバーだけ（横いっぱい）。シャッフルは下の能力の列の左はし */
+#hud{grid-template-areas:"best score gear" "fever fever fever"}
+.skill-bar{grid-template-columns:auto repeat(5,1fr);align-items:center}
+.skill-bar .rescue-btn{grid-column:1;grid-row:1;justify-self:center;margin:0 4px 0 6px;
+  width:clamp(44px,12vw,54px);height:clamp(44px,12vw,54px)}
+.skill-bar .skill-btn{grid-row:1}
+
+/* ==========================================================
+   日本語の改行：ことばの切れ目（<wbr>）でだけ折り返す（src/jpwrap.ts）
+   ・行頭に「ー」「っ」「、」などが来ないよう line-break:strict
+   ・入りきらない長いかたまりだけは、しかたなく途中で折る
+   ========================================================== */
+body{line-break:strict}
+.jp-wrap,.jp-wrap *{word-break:keep-all;overflow-wrap:anywhere}
+.talk-text,.skill-hint,.toast,.tutorial-body,.panel p{text-wrap:pretty}
+.panel-title,.tutorial-title,.clear-stars,.story-title{text-wrap:balance}
+.story-title{white-space:nowrap;font-size:clamp(13px,3.8vw,17px);padding:6px 12px}
+.story-top{grid-template-columns:60px minmax(0,1fr) 60px;gap:2px}
+.story-head{gap:2px;min-width:0}
+.chapter-arrow{flex:0 0 26px;width:26px;height:26px;font-size:19px}
+/* シャッフルはなくしたので、下の列は能力の5つだけ */
+#btnShuffle{display:none!important}
+.skill-bar{grid-template-columns:repeat(5,1fr)}
+
+/* ==========================================================
+   プレイ画面のHUD（作り直し）
+   1段目：[ステージ/ベスト] [SCOREカード] [設定]
+   2段目：[FEVER ●●●●●● のゲージ] [コンボのシール]
+   ========================================================== */
+.score-card{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  min-width:clamp(128px,38vw,172px);padding:4px 16px 2px;
+  background:#fffaf0;border:3px solid var(--toy-ink);border-radius:18px;
+  box-shadow:0 4px 0 var(--toy-ink);
+}
+.score-cap{
+  position:absolute;left:50%;top:-9px;translate:-50% 0;
+  padding:1px 9px;border-radius:999px;background:#ff7aa8;border:2px solid var(--toy-ink);
+  color:#fff;font-size:10px;font-weight:900;letter-spacing:.14em;line-height:1.3;
+}
+#hud .score{
+  font-size:clamp(28px,8.4vw,40px);line-height:1.15;
+  color:var(--toy-ink)!important;-webkit-text-stroke:0!important;text-shadow:none!important;
+  font-variant-numeric:tabular-nums;letter-spacing:.02em;
+}
+#hud .score.bump{transform:scale(1.08)}
+#hud .score{transition:transform .14s cubic-bezier(.2,1.6,.4,1)}
+
+.fever-meter{display:flex!important;align-items:center;gap:8px}
+.fever-track{
+  position:relative;flex:1 1 auto;overflow:hidden;
+  height:clamp(24px,6.6vw,28px)!important;
+  display:flex;align-items:center;gap:8px;padding:0 10px;
+  background:#fffaf0!important;border:3px solid var(--toy-ink)!important;border-radius:999px!important;
+  box-shadow:0 3px 0 var(--toy-ink)!important;
+}
+.fever-track #feverFill{display:none}
+.fever-label{
+  order:0!important;position:relative;z-index:1;
+  font-size:11px!important;letter-spacing:.12em;font-weight:900;white-space:nowrap;
+  color:var(--toy-ink)!important;-webkit-text-stroke:0!important;
+}
+.fever-label::before{content:none!important}
+.fever-pips{position:relative;z-index:1;flex:1;display:flex;gap:5px;justify-content:space-between;order:1}
+.fever-pips i{
+  flex:1;height:10px;border-radius:999px;background:#efe3cf;
+  box-shadow:inset 0 2px 0 rgba(58,28,12,.12);
+  transition:background-color .2s,transform .2s;
+}
+.fever-pips i.on{background:#ffb524;box-shadow:inset 0 -2px 0 rgba(200,90,0,.35)}
+.fever-pips i.on:nth-child(n+4){background:#ff7a3d}
+.fever-pips i.on:nth-child(n+6){background:#ff4f8b}
+
+/* コンボのシール */
+#hud .combo-badge{
+  position:static!important;translate:none!important;flex:0 0 auto;
+  display:none;align-items:baseline;gap:1px;
+  padding:1px 10px 2px;border-radius:999px;
+  background:#ff7aa8;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+  color:#fff!important;-webkit-text-stroke:0!important;text-shadow:none!important;
+  font-size:11px;font-weight:900;white-space:nowrap;opacity:1;transform:none;
+}
+#hud .combo-badge.is-visible{display:inline-flex;animation:comboChipIn .28s cubic-bezier(.2,1.6,.4,1)}
+#hud .combo-badge b{font-size:18px;line-height:1}
+#hud .combo-badge.combo-lv2{background:#2fc4a0}
+#hud .combo-badge.combo-lv3{background:#ff8a2a}
+#hud .combo-badge.combo-lv4{background:#9a5cff}
+#hud .combo-guard{color:#fff;margin-left:4px;font-size:10px;opacity:.9}
+@keyframes comboChipIn{0%{transform:scale(.6)}100%{transform:scale(1)}}
+
+/* ---- フィーバー中：ゲージが虹色に、画面のまわりが光る、盤面のフチがピンクに ---- */
+.fever-meter.is-active .fever-track{border-color:#fff!important;box-shadow:0 0 0 3px #ff4f8b,0 4px 0 3px #c2185b!important}
+.fever-meter.is-active .fever-track::before{
+  content:"";position:absolute;top:0;bottom:0;left:0;width:300%;
+  background:linear-gradient(90deg,#ff4f8b,#ffb524,#59d98e,#4fb4ff,#b06bff,#ff4f8b) 0 0/33.3334% 100% repeat-x;
+  animation:feverRoll 1.6s linear infinite;will-change:transform;
+}
+@keyframes feverRoll{from{transform:translateX(0)}to{transform:translateX(-33.3334%)}}
+.fever-meter.is-active .fever-pips{display:none}
+.fever-meter.is-active .fever-label{
+  margin:0 auto;padding:1px 12px;border-radius:999px;background:var(--toy-ink);
+  color:#fff!important;font-size:12px!important;letter-spacing:.08em;
+}
+#feverAura{
+  position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;
+  box-shadow:inset 0 0 0 5px #ffcf3a,inset 0 0 0 9px #ff4f8b,inset 0 0 36px 14px rgba(255,90,140,.5);
+  transition:opacity .3s;
+}
+body.is-fever #feverAura{opacity:1;animation:feverAura 1s ease-in-out infinite alternate;will-change:opacity}
+@keyframes feverAura{from{opacity:.65}to{opacity:1}}
+body.is-fever .blob-shadow{background:#ff4f8b;box-shadow:0 0 0 7px #ff4f8b,0 14px 0 7px #c2185b}
+body.is-fever .hud-best{background:#fff3c4}
+@media (prefers-reduced-motion:reduce){
+  body.is-fever #feverAura,.fever-meter.is-active .fever-track::before{animation:none}
+}
+
+/* ---- 盤面の上に出るコンボ：数字を大きく、段階で色が変わる ---- */
+.combo-pop .combo-pop-bubble{display:none}
+.combo-pop .combo-pop-text{
+  display:flex;flex-direction:column;align-items:center;line-height:.95;
+  font-size:clamp(16px,4.6vw,22px)!important;letter-spacing:.14em;
+  color:#fff!important;-webkit-text-stroke:6px var(--toy-ink)!important;paint-order:stroke fill;
+  text-shadow:0 4px 0 var(--toy-ink)!important;filter:none!important;
+}
+.combo-pop .combo-pop-text b{font-size:3.2em;letter-spacing:0;color:#ffb524;-webkit-text-stroke:8px var(--toy-ink);paint-order:stroke fill}
+.combo-pop .combo-pop-text[data-lv="2"] b{color:#3fd6ae}
+.combo-pop .combo-pop-text[data-lv="3"] b{color:#ff8a2a}
+.combo-pop .combo-pop-text[data-lv="4"] b{color:#ff4f8b}
+.combo-pop .combo-pop-text[data-lv="5"] b{color:#b06bff}
+.combo-pop.is-rgb .combo-pop-text{animation:none!important}
+.combo-pop .combo-pop-text:not(:has(b)){font-size:clamp(22px,6.6vw,32px)!important;color:#ffd23f!important}
+
+/* ==========================================================
+   タイトル：今週のベストはカードをやめて「あそぶ」ボタンの中に、
+   ストーリーの★は「ストーリー」ボタンの中に小さく出す
+   ========================================================== */
+.title-card{display:none!important}
+.title-actions{margin-top:clamp(14px,3vh,28px)}
+.title-actions .play-btn,.title-actions .sub-story{
+  flex-direction:column!important;gap:3px!important;height:clamp(72px,9.8vh,86px)!important;
+}
+.title-actions .sub-story .story-main{display:inline-flex;align-items:center;gap:4px}
+.play-sub{
+  display:inline-flex;align-items:baseline;gap:4px;line-height:1;
+  padding:3px 10px 4px;border-radius:999px;background:rgba(58,28,12,.82);
+  color:#fff;font-size:11px;font-weight:900;letter-spacing:.04em;white-space:nowrap;
+  -webkit-text-stroke:0!important;text-shadow:none!important;font-family:inherit;
+}
+.play-sub b{color:#ffd23f;font-size:13px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.play-sub.hidden{display:none}
+/* フィーバー中に #app 全体へ filter をかけると、ドラッグ中のピースの位置の基準が変わってずれる（重くもなる）ので使わない */
+body.is-fever #app{animation:none}
+/* 置ける位置に吸い付いている間は、少しだけなめらかに動かす */
+.drag-piece.is-snapped{transition:transform .06s ease-out}
+
+/* ==========================================================
+   能力のカード：アイコンを押すと、何ができるか・あと何こで使えるか・「つかう！」
+   ========================================================== */
+.skill-card{
+  --c:#ff7aa8;
+  position:absolute;left:2%;right:2%;bottom:calc(100% + 10px);z-index:20;
+  display:grid;grid-template-columns:auto 1fr;grid-template-areas:"chara main" "act act";gap:6px 10px;align-items:center;
+  padding:10px 12px 12px;border-radius:20px;
+  background:#fffdf3;border:3px solid var(--toy-ink);box-shadow:0 4px 0 var(--toy-ink);
+  color:var(--toy-ink);animation:skillCardIn .18s cubic-bezier(.2,1.5,.4,1);
+}
+.skill-card.hidden{display:none}
+.skill-card::after{
+  content:"";position:absolute;left:var(--ax,50%);bottom:-11px;translate:-50% 0;
+  border:9px solid transparent;border-top-color:var(--toy-ink);border-bottom:0;
+}
+@keyframes skillCardIn{from{transform:translateY(8px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.skill-card[data-color="red"]{--c:#f0483e}
+.skill-card[data-color="blue"]{--c:#3f9bf0}
+.skill-card[data-color="green"]{--c:#6cc23a}
+.skill-card[data-color="purpule"]{--c:#a35ce6}
+.skill-card[data-color="pink"]{--c:#f0679f}
+.skill-card-chara{grid-area:chara;width:58px;height:58px;object-fit:contain;
+  border-radius:50%;background:color-mix(in srgb,var(--c) 18%,#fff);border:3px solid var(--c)}
+.skill-card.is-locked .skill-card-chara{filter:grayscale(1) brightness(1.1);opacity:.7}
+.skill-card-main{grid-area:main;min-width:0}
+.skill-card-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.skill-card-head b{font-size:18px;font-weight:900;color:var(--c);-webkit-text-stroke:0}
+.skill-card-head i{font-style:normal;font-size:11px;font-weight:900;color:#fff;background:var(--c);
+  padding:1px 7px;border-radius:999px;border:2px solid var(--toy-ink)}
+.skill-card-head span{font-size:11px;font-weight:800;color:#8a6a55;margin-left:auto}
+.skill-card-text{font-size:14px;font-weight:800;line-height:1.4;margin-top:2px}
+.skill-card-state{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;font-weight:800;color:#8a6a55}
+.skill-card-bar{flex:0 0 64px;height:8px;border-radius:999px;background:#efe3cf;overflow:hidden}
+.skill-card-bar i{display:block;height:100%;background:var(--c);border-radius:999px}
+.skill-card.is-ready .skill-card-bar{display:none}
+.skill-card.is-ready .skill-card-state{color:var(--c)}
+.skill-card-actions{grid-area:act;display:flex;gap:8px}
+.skill-card-actions button{
+  flex:1;height:42px;border-radius:999px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;
+  border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+}
+.skill-card-use{flex:2!important;background:var(--c);color:#fff;font-size:17px!important;letter-spacing:.06em}
+.skill-card-use.hidden{display:none}
+.skill-card-close{background:#fff;color:var(--toy-ink)}
+.skill-card-actions button:active{transform:translateY(3px);box-shadow:0 0 0 var(--toy-ink)}
+.skill-btn.is-open .skill-ring{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--c)}
+/* 場所えらび中：説明の帯に「やめる」 */
+.skill-hint-cancel{
+  margin-left:8px;padding:2px 12px;border-radius:999px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;
+  background:#fff;color:var(--toy-ink);border:2px solid var(--toy-ink);vertical-align:middle;
+}
+body.is-aiming .skill-bar .skill-btn:not(.is-aiming){opacity:.45}
+/* へんしん・ぽんっのあと、手持ちが一瞬光る */
+#tray.skill-flash .tray-piece{animation:trayFlash .6s ease-out}
+@keyframes trayFlash{0%{transform:scale(1)}30%{transform:scale(1.15);filter:brightness(1.3)}100%{transform:scale(1)}}
+
+/* ==========================================================
+   あそびかた（ページをめくる説明）と、その小さな動く絵
+   ========================================================== */
+.howto-panel{width:min(92%,400px);padding:18px 16px 16px;position:relative}
+.howto-close{
+  position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;
+  border:3px solid var(--toy-ink);background:#fff;color:var(--toy-ink);font:inherit;font-size:20px;font-weight:900;line-height:1;cursor:pointer;
+  box-shadow:0 3px 0 var(--toy-ink);
+}
+.howto-page{min-height:380px;display:flex;align-items:stretch;justify-content:center;overflow:hidden;touch-action:pan-y}
+.howto-slide{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;width:100%;
+  animation:howtoIn .26s ease-out}
+@keyframes howtoIn{from{opacity:0;transform:translateX(calc(var(--dir,1) * 24px))}to{opacity:1;transform:none}}
+.howto-num{font-size:11px;font-weight:900;letter-spacing:.1em;color:#fff;background:#ff7aa8;padding:2px 10px;border-radius:999px}
+.howto-title{margin:4px 0 0;font-size:19px;font-weight:900;color:var(--toy-ink);line-height:1.35}
+.howto-body{margin:0;font-size:14px;font-weight:700;line-height:1.65;color:#6b4a36;text-align:left;padding:0 4px}
+.howto-dots{display:flex;justify-content:center;gap:8px;margin:10px 0 12px}
+.howto-dots button{width:10px;height:10px;padding:0;border-radius:999px;border:0;background:#e6d8c4;cursor:pointer;transition:width .2s,background-color .2s}
+.howto-dots button.on{width:26px;background:#ff7aa8}
+.howto-nav{display:flex;gap:10px}
+.howto-nav .btn{flex:1;margin:0}
+.howto-nav .howto-prev{flex:0 0 32%}
+.howto-nav .btn:disabled{opacity:.35}
+
+/* 絵の土台 */
+.ht-illust{position:relative;width:100%;height:190px;display:flex;align-items:center;justify-content:center;
+  border-radius:18px;background:linear-gradient(180deg,#bfe7ff,#e8f6ff);border:3px solid var(--toy-ink);overflow:hidden}
+.ht-board{--u:34px;position:relative;width:calc(var(--cols) * var(--u));height:calc(var(--rows) * var(--u))}
+.ht-cell,.ht-tile{position:absolute;left:calc(var(--c) * var(--u));top:calc(var(--r) * var(--u));width:calc(var(--u) - 3px);height:calc(var(--u) - 3px)}
+.ht-cell{border-radius:8px;background:#fff;box-shadow:0 0 0 3px var(--toy-ink),inset 0 -3px 0 #e3eef7}
+.ht-tile{object-fit:contain;z-index:2}
+.ht-piece{position:absolute;inset:0;z-index:3;animation:htPlace 2.6s ease-in-out infinite}
+@keyframes htPlace{
+  0%{transform:translate(46px,120px);opacity:0}
+  12%{opacity:1}
+  50%{transform:translate(4px,6px)}
+  56%,88%{transform:translate(0,0);opacity:1}
+  100%{transform:translate(0,0);opacity:0}
+}
+.ht-hand{position:absolute;width:34px;height:34px;left:calc(2.6 * var(--u));top:calc(3.1 * var(--u));z-index:4;animation:htHand 2.6s ease-in-out infinite}
+@keyframes htHand{
+  0%{transform:translate(46px,120px);opacity:0}
+  12%{opacity:1}
+  50%{transform:translate(4px,6px)}
+  56%,70%{transform:translate(0,0);opacity:1}
+  80%,100%{transform:translate(10px,30px);opacity:0}
+}
+/* そろって消える */
+.ht-drop{animation:htDrop 2.8s ease-in-out infinite}
+@keyframes htDrop{0%{transform:translateY(-90px);opacity:0}25%,100%{transform:none;opacity:1}}
+.ht-row{animation:htRow 2.8s ease-in-out infinite}
+.ht-row.ht-drop{animation:htDrop 2.8s ease-in-out infinite,htRow 2.8s ease-in-out infinite}
+@keyframes htRow{0%,30%{scale:1;opacity:1;filter:none}40%{scale:1.15;filter:brightness(1.35) saturate(1.4)}60%,88%{scale:0;opacity:0}100%{scale:1;opacity:0}}
+.ht-pop{position:absolute;left:50%;top:calc(1 * var(--u));translate:-50% 0;z-index:5;
+  font-size:22px;font-weight:900;color:#ffd23f;-webkit-text-stroke:5px var(--toy-ink);paint-order:stroke fill;
+  animation:htPop 2.8s ease-out infinite;opacity:0}
+@keyframes htPop{0%,45%{opacity:0;transform:translateY(8px)}55%{opacity:1;transform:none}85%{opacity:1;transform:translateY(-14px)}100%{opacity:0;transform:translateY(-16px)}}
+/* 雲が広がる */
+.ht-new{animation:htGrow 3s cubic-bezier(.2,1.5,.4,1) infinite;box-shadow:0 0 0 3px #6cc23a,inset 0 -3px 0 #e3eef7}
+.ht-new:nth-of-type(n){animation-delay:calc(var(--c) * .08s)}
+@keyframes htGrow{0%,30%{transform:scale(0);opacity:0}45%,90%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+.ht-combo{position:absolute;right:-56px;top:-14px;display:flex;flex-direction:column;align-items:center;line-height:.9;
+  font-size:12px;font-weight:900;color:#fff;-webkit-text-stroke:4px var(--toy-ink);paint-order:stroke fill;letter-spacing:.1em;
+  animation:htCombo 3s ease-out infinite}
+.ht-combo span{font-size:38px;color:#3fd6ae;-webkit-text-stroke:6px var(--toy-ink);letter-spacing:0}
+@keyframes htCombo{0%,15%{transform:scale(.4);opacity:0}25%{transform:scale(1.15);opacity:1}35%,90%{transform:scale(1);opacity:1}100%{opacity:0}}
+/* フィーバー */
+.ht-fever{position:relative;width:82%;height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:999px;
+  background:#fffaf0;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);overflow:hidden}
+.ht-fever b{font-size:12px;font-weight:900;letter-spacing:.12em;color:var(--toy-ink)}
+.ht-pips{flex:1;display:flex;gap:5px}
+.ht-pips i{flex:1;height:12px;border-radius:999px;background:#efe3cf;animation:htPip 3.6s infinite;animation-delay:calc(var(--i) * .28s)}
+@keyframes htPip{0%,8%{background:#efe3cf}12%,100%{background:#ffb524}}
+.ht-fever-on{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:900;letter-spacing:.1em;color:#fff;-webkit-text-stroke:4px var(--toy-ink);paint-order:stroke fill;
+  background:linear-gradient(90deg,#ff4f8b,#ffb524,#59d98e,#4fb4ff,#b06bff);animation:htFeverOn 3.6s infinite}
+@keyframes htFeverOn{0%,55%{opacity:0}62%,94%{opacity:1}100%{opacity:0}}
+.ht-x2{position:absolute;bottom:26px;display:flex;align-items:center;gap:10px;font-weight:900;animation:htFeverOn 3.6s infinite}
+.ht-x2 span{font-size:18px;color:#8a6a55}
+.ht-x2 i{font-style:normal;color:#8a6a55}
+.ht-x2 b{font-size:28px;color:#ff4f8b;-webkit-text-stroke:5px #fff;paint-order:stroke fill}
+.ht-fever{margin-bottom:34px}
+.howto-page{min-height:400px}
+/* なかまの能力の一覧 */
+.ht-k-skills{height:auto!important;padding:8px;background:#fffdf3!important}
+.ht-skills{display:flex;flex-direction:column;gap:4px;width:100%}
+.ht-skill{display:flex;align-items:center;gap:8px;text-align:left;padding:3px 6px;border-radius:12px;background:#fff}
+.ht-skill img{width:36px;height:36px;object-fit:contain;flex:0 0 auto}
+.ht-skill-head{display:flex;align-items:baseline;gap:6px}
+.ht-skill b{font-size:14px;font-weight:900}
+.ht-skill small{font-size:10px;color:#8a6a55;font-weight:800}
+.ht-skill span{display:block;font-size:12px;font-weight:700;color:#6b4a36;line-height:1.35}
+.ht-skill-red b{color:#e33b33}.ht-skill-blue b{color:#2f86d6}.ht-skill-green b{color:#4c9f22}
+.ht-skill-purpule b{color:#8f47d0}.ht-skill-pink b{color:#dc4d8c}
+/* ストーリー */
+.ht-story{display:flex;gap:8px;margin-top:4px}
+.ht-k-story{flex-direction:column;gap:6px}
+.ht-k-fever{flex-direction:column}
+.ht-k-grow .ht-board{margin-right:56px}
+.ht-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:999px;background:#fffdf3;
+  border:3px solid var(--toy-ink);font-weight:900;font-size:14px;color:var(--toy-ink)}
+.ht-chip img{width:24px;height:24px}
+.ht-red{color:#ff4b5c}
+.ht-futaba{width:70px;height:70px;object-fit:contain;animation:htBob 1.6s ease-in-out infinite alternate}
+@keyframes htBob{to{transform:translateY(-6px)}}
+.ht-stars{display:flex;gap:6px}
+.ht-stars i{font-style:normal;font-size:28px;color:#ffc93a;-webkit-text-stroke:3px var(--toy-ink);paint-order:stroke fill;
+  animation:htStar 2.4s infinite}
+.ht-stars i:nth-child(2){animation-delay:.25s}.ht-stars i:nth-child(3){animation-delay:.5s}
+@keyframes htStar{0%,10%{transform:scale(0)}22%{transform:scale(1.3)}30%,100%{transform:scale(1)}}
+/* はじめてのチュートリアルのカードにも絵を出す */
+.tutorial-illust:empty{display:none}
+.tutorial-illust{margin:6px 0 8px}
+.tutorial-illust .ht-illust{height:170px}
+.tutorial-illust .ht-k-skills{height:auto}
+@media (prefers-reduced-motion:reduce){.ht-illust *{animation:none!important}}

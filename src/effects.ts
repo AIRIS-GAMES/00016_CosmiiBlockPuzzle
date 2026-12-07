@@ -180,7 +180,7 @@ export function comboBurst(
 
 /** フィーバー突入時の大きなごほうび */
 export function feverBurst(): void {
-  banner('バグフィーバー', 'fever');
+  banner('FEVER TIME!', 'fever');
   confetti(72);
   document.body.classList.add('is-fever-pop');
   window.setTimeout(() => document.body.classList.remove('is-fever-pop'), 900);

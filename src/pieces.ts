@@ -1,4 +1,4 @@
-import { COLORS, QUEUE_SIZE, type ColorName } from './config.js';
+import { COLORS, GRID_W, GRID_H, QUEUE_SIZE, type ColorName } from './config.js';
 import type { Board } from './board.js';
 import type { Coord, Piece, PieceShape } from './types.js';
 import { pickRandom, pickWeighted, random } from './util.js';
@@ -80,8 +80,51 @@ export const SMALL_SHAPES: readonly PieceShape[] = SHAPES.filter((s) => s.size <
 
 let uidSeq = 0;
 
+/**
+ * 3つのピースを、どれかの順番で、列が消えないとしても全部置けるか（左上から詰める簡単な置き方で調べる）
+ */
+function allFit(board: Board, shapes: readonly PieceShape[]): boolean {
+  const orders = shapes.length === 3
+    ? [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+    : [shapes.map((_, i) => i)];
+  for (const order of orders) {
+    const occ = new Set<number>(board.occupiedCells.keys());
+    let fitAll = true;
+    for (const i of order) {
+      const shape = shapes[i];
+      if (!shape) continue;
+      let placed = false;
+      for (let r = 0; r < GRID_H && !placed; r++) {
+        for (let c = 0; c < GRID_W && !placed; c++) {
+          const cells = shape.cells.map(([dr, dc]) => (r + dr) * GRID_W + (c + dc));
+          const okHere = shape.cells.every(([dr, dc]) => r + dr < GRID_H && c + dc < GRID_W) &&
+            cells.every((k) => board.activeCells.has(k) && !occ.has(k));
+          if (okHere) {
+            cells.forEach((k) => occ.add(k));
+            placed = true;
+          }
+        }
+      }
+      if (!placed) {
+        fitAll = false;
+        break;
+      }
+    }
+    if (fitAll) return true;
+  }
+  return false;
+}
+
+/** ストーリーの「〇〇を消す」ステージでは、その色を少し出やすくする */
+let favored: { color: ColorName; rate: number } | null = null;
+export function setFavoredColor(color: ColorName | null, rate = 0.18): void {
+  favored = color ? { color, rate } : null;
+}
+
 function makePiece(shape: PieceShape, color?: ColorName): Piece {
-  return { uid: ++uidSeq, shape, color: color ?? pickRandom(COLORS) };
+  if (color) return { uid: ++uidSeq, shape, color };
+  if (favored && random() < favored.rate) return { uid: ++uidSeq, shape, color: favored.color };
+  return { uid: ++uidSeq, shape, color: pickRandom(COLORS) };
 }
 
 /**
@@ -164,8 +207,11 @@ export class PieceGenerator {
       for (let i = 0; i < QUEUE_SIZE; i++) {
         shapes.push(pickWeighted(ALL_SHAPES, (s) => weightFor(s, ctx)));
       }
-      // 最低1つは実際に置けること
-      if (shapes.some((s) => board.canPlaceAnywhere(s))) {
+      // はじめの30回は「3つとも順に置ける」組み合わせだけにする（シャッフルなしでも、
+      // 1つ置いたら残りが置けない、という理不尽な詰みを起こしにくくする）。
+      // それでも決まらなければ、最低1つ置けること
+      const ok = attempt < 30 ? allFit(board, shapes) : shapes.some((s) => board.canPlaceAnywhere(s));
+      if (ok) {
         this.bigStreak = shapes.every((s) => s.size >= 4) ? this.bigStreak + 1 : 0;
         return shapes.map((s) => makePiece(s));
       }

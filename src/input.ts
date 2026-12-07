@@ -15,6 +15,8 @@ export interface DragHost {
   onDragMove(piece: Piece, row: number, col: number): void;
   /** 指を離した */
   onDragEnd(slot: number, piece: Piece, row: number, col: number): void;
+  /** 置ける位置なら、その位置のピース左上の画面座標（ピースをそこへ吸い付ける）。置けなければ null */
+  snapPoint(piece: Piece, row: number, col: number): { x: number; y: number } | null;
   /** ドラッグ開始 */
   onDragStart(slot: number, piece: Piece): void;
   /** プレビューを消す */
@@ -93,9 +95,12 @@ export class DragController {
     this.dragLayer.appendChild(el);
     this.el = el;
 
-    // 指に隠れないよう、ピースをタッチ位置の少し上へずらす
+    // 指に隠れないよう、タッチではピースを指の少し上へずらす。
+    // マウスは隠れないので、カーソルの真ん中にピースを持つ（ずらすと置く場所がずれて見える）
     this.offX = (piece.shape.w * cellPx) / 2;
-    this.offY = piece.shape.h * cellPx + cellPx * 0.55;
+    this.offY = ev.pointerType === 'mouse'
+      ? (piece.shape.h * cellPx) / 2
+      : piece.shape.h * cellPx + cellPx * 0.55;
 
     this.host.onDragStart(slot, piece);
     this.move(ev.clientX, ev.clientY);
@@ -109,12 +114,16 @@ export class DragController {
     if (!this.el || !this.piece) return;
     const x = clientX - this.offX;
     const y = clientY - this.offY;
-    this.el.style.transform = `translate(${x}px, ${y}px)`;
 
     const g = this.host.clientToGrid(x, y);
     this.row = Math.round(g.row);
     this.col = Math.round(g.col);
     this.host.onDragMove(this.piece, this.row, this.col);
+    // 置ける位置では、持っているピースをそのマスへ吸い付けて「ここに置かれる」をはっきり見せる
+    const snap = this.host.snapPoint(this.piece, this.row, this.col);
+    this.el.classList.toggle('is-snapped', snap !== null);
+    const p = snap ?? { x, y };
+    this.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
   }
 
   private finish(): void {

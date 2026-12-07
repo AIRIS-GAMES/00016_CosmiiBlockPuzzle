@@ -37,13 +37,13 @@ export const BLOB_OVERLAP = 0.5;
 /** モコモコの角丸半径（論理px） */
 export const BLOB_RADIUS = 34;
 /** モコモコの影のオフセット（論理px） */
-export const BLOB_SHADOW_OFFSET = { x: 7, y: 11 } as const;
+export const BLOB_SHADOW_OFFSET = { x: 0, y: 0 } as const; // 影のセルはフチ取りに使う（css の .blob-shadow）
 
 /** タイル画像の描画倍率（画像自体に余白があるので少し大きめに描く） */
 export const TILE_SCALE = 1.06;
 
 /** 盤面の周囲に確保する余白（セル数）。拡張の余地を見せるため */
-export const BOARD_VIEW_PADDING = 0.5;
+export const BOARD_VIEW_PADDING = 0.28;
 
 /** 画面上でのセルの最小/最大サイズ(px)。最小はタッチ操作性の下限 */
 export const MIN_CELL_PX = 26;

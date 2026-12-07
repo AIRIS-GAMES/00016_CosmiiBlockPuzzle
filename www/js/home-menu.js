@@ -99,6 +99,11 @@ function link(href, label, cls) {
     a.rel = 'noopener';
     a.className = `game-link ${cls}`;
     a.textContent = label;
+    const icon = document.createElement('img');
+    icon.className = 'game-link-icon';
+    icon.src = 'Asset/icons/link.svg';
+    icon.alt = '';
+    a.appendChild(icon);
     return a;
 }
 function renderGames() {

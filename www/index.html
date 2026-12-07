@@ -11,9 +11,17 @@
 <link rel="apple-touch-icon" href="Asset/opt/red.png">
 <title>Cosmii ブロックパズル</title>
 <link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/cosmii.css">
+<link rel="preload" href="fonts/hachimaru-logo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/cosmii.css">
 </head>
 <body>
+  <!-- 起動したとき最初に出す、スタジオのロゴ（タップでとばせる） -->
+  <div id="studioSplash" class="studio-splash" role="img" aria-label="AIRIS GAMES">
+    <div class="studio-logo">
+      <div class="studio-word"><i>A</i><i>I</i><i>R</i><i>I</i><i>S</i><b class="studio-spark" aria-hidden="true"></b></div>
+      <div class="studio-sub">GAMES</div>
+    </div>
+  </div>
 <div id="sky" aria-hidden="true">
   <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i>
   <i class="twinkle t1"></i><i class="twinkle t2"></i><i class="twinkle t3"></i><i class="twinkle t4"></i><i class="twinkle t5"></i>
@@ -25,31 +33,37 @@
     <!-- ============ 上部 HUD ============ -->
     <header id="hud">
       <div class="hud-best">
-        <span class="hud-label">今週ベスト</span>
+        <span class="hud-label">ベスト</span>
         <span class="hud-value" id="weeklyBest">0</span>
         <span class="hud-coins"><i class="coin" aria-hidden="true"></i><b id="coinCount">0</b></span>
       </div>
 
       <button id="btnSettings" class="gear" type="button" aria-label="設定">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm9 4.9v-3l-2.4-.4a6.9 6.9 0 0 0-.8-1.9l1.4-2-2.1-2.1-2 1.4a6.9 6.9 0 0 0-1.9-.8L12.9 2h-3l-.4 2.4a6.9 6.9 0 0 0-1.9.8l-2-1.4L3.5 6l1.4 2a6.9 6.9 0 0 0-.8 1.9L1.7 10.3v3l2.4.4c.2.7.5 1.3.8 1.9l-1.4 2 2.1 2.1 2-1.4c.6.4 1.2.6 1.9.8l.4 2.4h3l.4-2.4c.7-.2 1.3-.5 1.9-.8l2 1.4 2.1-2.1-1.4-2c.4-.6.6-1.2.8-1.9l2.3-.2Z"/>
-        </svg>
+        <img class="gear-img" src="Asset/icons/settings.png" alt="" draggable="false">
       </button>
 
       <div class="hud-center">
-        <div class="score" id="scoreValue">0</div>
-        <div class="combo-badge" id="comboBadge"></div>
+        <div class="score-card">
+          <span class="score-cap">SCORE</span>
+          <div class="score" id="scoreValue">0</div>
+        </div>
       </div>
 
       <div class="fever-meter" id="feverMeter" aria-hidden="true">
-        <div class="fever-track"><i id="feverFill"></i></div>
-        <div class="fever-label" id="feverLabel">フィーバー</div>
+        <div class="fever-track">
+          <i id="feverFill"></i>
+          <span class="fever-pips" id="feverPips"></span>
+          <span class="fever-label" id="feverLabel">FEVER</span>
+        </div>
+        <div class="combo-badge" id="comboBadge"></div>
       </div>
-      <button class="rescue-btn" id="btnShuffle" type="button" aria-label="シャッフル">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3.5 21 7l-4.5 3.5V8.2h-1.6c-1.3 0-2 .6-2.9 2l-.6 1-.6-1.1C9.6 8.6 8.5 7.6 6.7 7.6H3V5.4h3.7c2 0 3.4.8 4.6 2.2 1-1.2 2.1-1.8 3.6-1.8h1.6V3.5ZM9.2 13.2l1.1 1.9c-1.2 1.5-2.4 2.3-3.9 2.3H3v-2.2h3.4c1.1 0 1.9-.6 2.8-2ZM16.5 13.5 21 17l-4.5 3.5v-2.3h-1.6c-1.8 0-3.2-.9-4.4-2.6l1.2-2c1 1.5 1.9 2.4 3.2 2.4h1.6v-2.5Z"/></svg><b id="shuffleCount">1</b>
-      </button>
     </header>
-    <!-- キャラスキル・コンボガード・雲のごほうびのお知らせ -->
+    <!-- ストーリーのステージ中だけ：目標とのこり手数 -->
+    <div id="stageHud" class="stage-hud" aria-live="polite">
+      <div class="stage-goal" id="stageGoal"></div>
+      <div class="stage-moves">あと<b id="stageMoves">0</b>手</div>
+    </div>
+    <!-- キャラの能力・コンボガード・雲のごほうびのお知らせ -->
     <div id="toasts" class="toasts" aria-live="polite"></div>
 
     <!-- ============ 中央：モコモコ盤面 ============ -->
@@ -68,24 +82,61 @@
       </div>
     </main>
 
+
     <!-- ============ 下部：手持ちピース ============ -->
     <footer id="tray"></footer>
+
+    <!-- ============ キャラの能力（いちばん下。ゲージがたまったらタップ） ============ -->
+    <nav id="skillBar" class="skill-bar" aria-label="キャラの能力">
+      <div id="skillHint" class="skill-hint hidden" aria-live="polite"></div>
+      <!-- 能力のアイコンを押すと出るカード：何ができるか・あと何こで使えるか・つかうボタン -->
+      <div id="skillCard" class="skill-card hidden" role="dialog" aria-live="polite">
+        <img class="skill-card-chara" id="skillCardChara" src="" alt="" draggable="false">
+        <div class="skill-card-main">
+          <div class="skill-card-head"><b id="skillCardName"></b><i id="skillCardBadge"></i><span id="skillCardWho"></span></div>
+          <div class="skill-card-text" id="skillCardText"></div>
+          <div class="skill-card-state" id="skillCardState"><span class="skill-card-bar"><i id="skillCardFill"></i></span><span id="skillCardLeft"></span></div>
+        </div>
+        <div class="skill-card-actions">
+          <button type="button" class="skill-card-use" id="skillCardUse">つかう！</button>
+          <button type="button" class="skill-card-close" id="skillCardClose">とじる</button>
+        </div>
+      </div>
+      <!-- シャッフルはなくした（プログラムが参照するので、かくして残す） -->
+      <button class="rescue-btn hidden" id="btnShuffle" type="button" aria-label="シャッフル" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3.5 21 7l-4.5 3.5V8.2h-1.6c-1.3 0-2 .6-2.9 2l-.6 1-.6-1.1C9.6 8.6 8.5 7.6 6.7 7.6H3V5.4h3.7c2 0 3.4.8 4.6 2.2 1-1.2 2.1-1.8 3.6-1.8h1.6V3.5ZM9.2 13.2l1.1 1.9c-1.2 1.5-2.4 2.3-3.9 2.3H3v-2.2h3.4c1.1 0 1.9-.6 2.8-2ZM16.5 13.5 21 17l-4.5 3.5v-2.3h-1.6c-1.8 0-3.2-.9-4.4-2.6l1.2-2c1 1.5 1.9 2.4 3.2 2.4h1.6v-2.5Z"/></svg><b id="shuffleCount">1</b>
+      </button>
+    </nav>
 
     <!-- ドラッグ中のピース / 画面演出 -->
     <!-- データバブルはDOMではなく1枚のcanvasへ描く（粒子100個でも軽い） -->
     <canvas id="fxCanvas" aria-hidden="true"></canvas>
     <div id="scanline" aria-hidden="true"></div>
 
-    <div id="dragLayer" aria-hidden="true"></div>
     <div id="fxScreen" aria-hidden="true"></div>
 
     <!-- ============ チュートリアル ============ -->
     <div id="tutorial" class="tutorial hidden">
       <div class="tutorial-card">
         <div class="tutorial-step" id="tutorialStep">1 / 4</div>
+        <div class="tutorial-illust" id="tutorialIllust"></div>
         <div class="tutorial-title" id="tutorialTitle"></div>
         <div class="tutorial-body" id="tutorialBody"></div>
-        <button class="btn primary" id="tutorialNext" type="button">つぎへ</button>
+        <button class="btn primary with-icon" id="tutorialNext" type="button"><span id="tutorialNextLabel">つぎへ</span><img class="btn-icon btn-icon-end" src="Asset/icons/arrow.svg" alt=""></button>
+      </div>
+    </div>
+
+    <!-- ============ あそびかた（タイトルから。ページをめくって読む） ============ -->
+    <div id="overlayHowTo" class="overlay howto hidden" role="dialog" aria-label="あそびかた">
+      <div class="panel howto-panel">
+        <button class="howto-close" id="howtoClose" type="button" aria-label="とじる">×</button>
+        <h1 class="panel-title">あそびかた</h1>
+        <div class="howto-page" id="howtoPage"></div>
+        <div class="howto-dots" id="howtoDots"></div>
+        <div class="howto-nav">
+          <button class="btn howto-prev" id="howtoPrev" type="button">もどる</button>
+          <button class="btn primary howto-next" id="howtoNext" type="button">つぎへ</button>
+        </div>
       </div>
     </div>
 
@@ -110,46 +161,183 @@
       </div>
     </div>
 
+    <!-- ストーリーマップの浮島（自作のSVG。<use href="#island-a"> で使う） -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="island-base" viewBox="0 0 160 130">
+          <!-- 土の崖（下へとがる） -->
+          <path d="M8 50 C10 74 22 92 44 104 L58 124 L72 108 L84 128 L98 110 L116 114 C138 98 150 76 152 50 Z" style="fill:var(--isl-cliff,#c9773f)"/>
+          <path d="M8 50 C10 74 22 92 44 104 L58 124 L62 92 L40 70 Z" style="fill:var(--isl-cliff-d,#a85a2c)"/>
+          <path d="M98 110 L116 114 C138 98 150 76 152 50 L122 78 Z" style="fill:var(--isl-cliff-m,#b5663a)"/>
+          <path d="M72 108 L84 128 L90 96 Z" style="fill:var(--isl-cliff-dd,#8f4a22)"/>
+          <!-- 土の中の石 -->
+          <path d="M30 74 l10 -4 l6 7 l-8 6 z" style="fill:var(--isl-stone,#c9a6bf)"/>
+          <path d="M96 84 l9 -5 l7 6 l-6 8 l-9 -2 z" style="fill:var(--isl-stone,#c9a6bf)"/>
+          <path d="M120 66 l7 -2 l4 6 l-7 4 z" style="fill:var(--isl-stone-l,#d8b9cf)"/>
+          <!-- 草の面 -->
+          <ellipse cx="80" cy="52" rx="74" ry="26" style="fill:var(--isl-rim,#5fae34)"/>
+          <ellipse cx="80" cy="46" rx="74" ry="26" style="fill:var(--isl-top,#8fd14f)"/>
+          <ellipse cx="62" cy="40" rx="40" ry="11" style="fill:var(--isl-hi,#a6de63)" opacity=".8"/>
+          <!-- ふちから垂れる草 -->
+          <path d="M14 54 q4 10 8 0 q4 12 9 2 q3 9 7 0 M118 66 q4 10 8 0 q4 11 8 0 q3 8 7 -2" fill="none" style="stroke:var(--isl-rim,#5fae34)" stroke-width="5" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="island-tree" viewBox="0 0 160 130">
+          <use href="#island-base"/>
+          <path d="M116 46 q-2 -10 3 -18" stroke="#7a4a24" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <circle cx="111" cy="24" r="12" style="fill:var(--isl-tree1,#8fcf45)"/><circle cx="126" cy="21" r="11" style="fill:var(--isl-tree2,#a7dc5a)"/>
+          <circle cx="119" cy="12" r="10" style="fill:var(--isl-tree3,#c2e874)"/><circle cx="104" cy="16" r="8" style="fill:var(--isl-tree2,#a7dc5a)"/>
+        </symbol>
+        <symbol id="island-flower" viewBox="0 0 160 130">
+          <use href="#island-base"/>
+          <g fill="#ff8fc0"><circle cx="34" cy="44" r="4"/><circle cx="46" cy="52" r="4"/><circle cx="122" cy="50" r="4"/></g>
+          <g fill="#fff"><circle cx="40" cy="38" r="3.5"/><circle cx="116" cy="42" r="3.5"/><circle cx="130" cy="44" r="3"/></g>
+          <g fill="#ffd34d"><circle cx="34" cy="44" r="1.6"/><circle cx="46" cy="52" r="1.6"/><circle cx="122" cy="50" r="1.6"/></g>
+        </symbol>
+        <symbol id="island-rock" viewBox="0 0 160 130">
+          <use href="#island-base"/>
+          <path d="M22 46 l8 -16 l14 -4 l10 12 l-4 12 z" fill="#b9bcc4"/>
+          <path d="M30 30 l14 -4 l10 12 l-12 -2 z" fill="#dfe2e8"/>
+          <path d="M126 50 q2 -12 10 -10 q6 6 0 12 z" fill="#ffd34d" stroke="#e0a91f" stroke-width="2"/>
+        </symbol>
+        <symbol id="island-mush" viewBox="0 0 160 130">
+          <use href="#island-base"/>
+          <rect x="114" y="30" width="8" height="16" rx="3" fill="#fff5e6"/>
+          <path d="M104 32 q14 -22 28 0 z" fill="#ff6a6a"/>
+          <circle cx="112" cy="26" r="2.6" fill="#fff"/><circle cx="122" cy="22" r="2.2" fill="#fff"/>
+          <rect x="30" y="38" width="6" height="11" rx="2" fill="#fff5e6"/>
+          <path d="M24 40 q9 -15 18 0 z" fill="#ffb24d"/>
+        </symbol>
+      </defs>
+    </svg>
+
+    <!-- ============ ストーリー：道のりマップ ============ -->
+    <div id="storyScreen" class="story-screen hidden">
+      <div class="story-top">
+        <button id="btnStoryBack" class="story-back" type="button" aria-label="タイトルへ">
+          <img src="Asset/icons/back.png" alt="" draggable="false">
+        </button>
+        <div class="story-head">
+          <button id="btnChapterPrev" class="chapter-arrow" type="button" aria-label="まえの編">‹</button>
+          <div class="story-title" id="storyTitle"></div>
+          <button id="btnChapterNext" class="chapter-arrow" type="button" aria-label="つぎの編">›</button>
+        </div>
+        <div class="story-stars" id="storyStars"></div>
+      </div>
+      <div class="story-scroll">
+        <div class="story-path" id="storyPath"></div>
+      </div>
+    </div>
+
+    <!-- ステージ開始パネル -->
+    <div id="overlayStage" class="overlay hidden">
+      <div class="panel stage-panel">
+        <h1 class="panel-title" id="stagePanelTitle">ステージ</h1>
+        <div class="stage-panel-stars" id="stagePanelStars">☆☆☆</div>
+        <div class="stage-panel-goal" id="stagePanelGoal"></div>
+        <div class="panel-rows">
+          <div class="row"><span>手数</span><b id="stagePanelMoves">0</b></div>
+          <div class="row"><span>★★ になる点数</span><b id="stagePanelStar2">0</b></div>
+          <div class="row"><span>★★★ になる点数</span><b id="stagePanelStar3">0</b></div>
+          <div class="row"><span>ベスト</span><b id="stagePanelBest">—</b></div>
+        </div>
+        <button class="btn primary with-icon" id="btnStageStart" type="button"><img class="btn-icon" src="Asset/icons/play.svg" alt="">スタート</button>
+        <button class="btn" id="btnStagePanelClose" type="button">もどる</button>
+      </div>
+    </div>
+
+    <!-- 会話 -->
+    <div id="overlayTalk" class="talk hidden">
+      <div class="talk-box">
+        <img class="talk-face" id="talkFace" alt="" src="Asset/opt/chara-blue.png">
+        <div class="talk-name" id="talkName"></div>
+        <p class="talk-text" id="talkText"></p>
+        <span class="talk-next" aria-hidden="true">▼</span>
+      </div>
+      <button class="talk-skip" id="btnTalkSkip" type="button">スキップ</button>
+    </div>
+
+    <!-- ステージクリア -->
+    <div id="overlayStageClear" class="overlay hidden">
+      <div class="panel stage-result">
+        <img class="clear-popper" src="Asset/icons/popper.svg" alt="">
+        <h1 class="panel-title" id="clearTitle">クリア！</h1>
+        <div class="clear-stars" id="clearStars"></div>
+        <div class="panel-rows">
+          <div class="row"><span>スコア</span><b id="clearScore">0</b></div>
+          <div class="row"><span>のこり手数ボーナス</span><b id="clearBonus">0</b></div>
+          <div class="row"><span>もらったコイン</span><b id="clearCoins">0</b></div>
+        </div>
+        <button class="btn primary with-icon" id="btnClearNext" type="button"><span id="clearNextLabel">つぎのステージへ</span><img class="btn-icon btn-icon-end" src="Asset/icons/arrow.svg" alt=""></button>
+        <button class="btn" id="btnClearMap" type="button">マップへ</button>
+      </div>
+    </div>
+
+    <!-- ステージしっぱい -->
+    <div id="overlayStageFail" class="overlay hidden">
+      <div class="panel stage-result">
+        <h1 class="panel-title" id="failTitle">しっぱい…</h1>
+        <div class="stage-panel-goal" id="failGoal"></div>
+        <button class="btn revive" id="btnFailContinue" type="button">
+          <span id="failContinueLabel">あと5手 つづける</span>
+          <span class="revive-cost"><i class="coin" aria-hidden="true"></i><b id="failContinueCost">30</b></span>
+        </button>
+        <button class="btn primary" id="btnFailRetry" type="button">もういちど</button>
+        <button class="btn" id="btnFailMap" type="button">マップへ</button>
+      </div>
+    </div>
+
     <!-- ============ タイトル画面 ============ -->
     <div id="titleScreen" class="title-screen hidden">
       <div class="title-bg" id="titleBg" aria-hidden="true"></div>
 
       <div class="title-top">
         <button class="coin-pill" id="btnShop" type="button" aria-label="きせかえ（コイン）">
-          <i class="coin" aria-hidden="true"></i><b id="titleCoins">0</b><span class="coin-pill-shop">きせかえ</span>
+          <i class="coin" aria-hidden="true"></i><b id="titleCoins">0</b><span class="coin-pill-shop"><img src="Asset/icons/brush.svg" alt="">きせかえ</span>
         </button>
         <button id="btnTitleSettings" class="round-btn title-gear" type="button" aria-label="設定">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm9 4.9v-3l-2.4-.4a6.9 6.9 0 0 0-.8-1.9l1.4-2-2.1-2.1-2 1.4a6.9 6.9 0 0 0-1.9-.8L12.9 2h-3l-.4 2.4a6.9 6.9 0 0 0-1.9.8l-2-1.4L3.5 6l1.4 2a6.9 6.9 0 0 0-.8 1.9L1.7 10.3v3l2.4.4c.2.7.5 1.3.8 1.9l-1.4 2 2.1 2.1 2-1.4c.6.4 1.2.6 1.9.8l.4 2.4h3l.4-2.4c.7-.2 1.3-.5 1.9-.8l2 1.4 2.1-2.1-1.4-2c.4-.6.6-1.2.8-1.9l2.3-.2Z"/></svg>
+          <img class="gear-img" src="Asset/icons/settings.png" alt="" draggable="false">
         </button>
+      </div>
+
+      <!-- まわりに浮かぶ Cosmii と、下からのぞく大きなジトメ（参考: LINE TOYS のタイトル） -->
+      <div class="title-decor" aria-hidden="true">
+        <i class="decor-cloud dcl1"></i><i class="decor-cloud dcl2"></i><i class="decor-cloud dcl3"></i>
+        <img class="decor-chara dk1" src="Asset/opt/chara-pink.png" alt="" draggable="false">
+        <img class="decor-chara dk2" src="Asset/opt/chara-purpule.png" alt="" draggable="false">
+        <img class="decor-chara dk3" src="Asset/opt/chara-green.png" alt="" draggable="false">
+        <img class="decor-chara dk4" src="Asset/opt/chara-red.png" alt="" draggable="false">
+        <img class="decor-chara dk5" src="Asset/opt/chara-blue.png" alt="" draggable="false">
+        <img class="decor-peek" src="Asset/opt/peek-blue.png" alt="" draggable="false">
       </div>
 
       <div class="title-hero">
         <div class="title-logo" id="titleLogo" role="heading" aria-level="1" aria-label="Cosmii ブロックパズル"></div>
-        <div class="title-tagline"><span>そろえて消すと、雲が広がる！</span></div>
-        <div class="hero-lineup" aria-hidden="true">
-          <img class="hero-chara" src="Asset/opt/chara-blue.png" alt="" draggable="false">
-          <img class="hero-chara" src="Asset/opt/chara-green.png" alt="" draggable="false">
-          <img class="hero-chara is-center" src="Asset/opt/chara-red.png" alt="" draggable="false">
-          <img class="hero-chara" src="Asset/opt/chara-pink.png" alt="" draggable="false">
-          <img class="hero-chara" src="Asset/opt/chara-purpule.png" alt="" draggable="false">
-          <div class="hero-cloud"></div>
-        </div>
       </div>
 
       <div class="title-card">
-        <div class="card-ribbon">今週のベスト</div>
-        <div class="title-best" id="titleWeekly">0</div>
+        <div class="card-row">
+          <div class="card-ribbon">今週のベスト</div>
+          <div class="title-best" id="titleWeekly">0</div>
+        </div>
         <div class="title-sub">自己ベスト <b id="titleAllTime">0</b></div>
         <div class="title-rank" id="titleRank"></div>
       </div>
 
-      <button id="btnPlay" class="play-btn" type="button" aria-label="はじめる">
-        <span class="play-main" id="playMain">あそぶ</span>
-        <span class="play-label hidden" id="playLabel">つづきから</span>
-      </button>
+      <!-- あそぶ（エンドレス）とストーリーを同じ幅で横に並べる -->
+      <div class="title-actions">
+        <button id="btnPlay" class="play-btn" type="button" aria-label="はじめる">
+          <span class="play-main" id="playMain">あそぶ</span>
+          <span class="play-label hidden" id="playLabel">つづきから</span>
+          <span class="play-sub hidden" id="playBest"></span>
+        </button>
+        <button id="btnStory" class="sub-pill sub-story" type="button">
+          <span class="story-main"><img src="Asset/icons/prologue.png" alt="">ストーリー</span>
+          <span class="play-sub" id="titleStoryStars"></span>
+        </button>
+      </div>
       <div class="sub-row">
         <button id="btnNewGame" class="sub-pill hidden" type="button">はじめから</button>
-        <button id="btnDaily" class="sub-pill sub-daily" type="button">
+        <button id="btnDaily" class="sub-pill sub-daily hidden" type="button">
           きょうのチャレンジ<span class="sub-daily-best" id="dailyBest"></span>
         </button>
       </div>
@@ -157,58 +345,24 @@
       <!-- 下のメニュー（参考: Flappy Cosmii のホーム下部） -->
       <nav class="title-dock" aria-label="メニュー">
         <button id="btnMissions" class="dock-btn dock-missions" type="button" aria-label="ミッション">
-          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M14 10h32a4 4 0 0 1 4 4v40a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z" fill="#fff8e6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M23 6h14v8H23Z" fill="#ff9cc6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M17 24l3 3 5-6M17 36l3 3 5-6" fill="none" stroke="#2a9f8a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M17 46h7v7h-7Z" fill="#fff" stroke="#5a3a2e" stroke-width="2.4" stroke-linejoin="round"/>
-            <path d="M30 25h12M30 37h12M30 49h6" stroke="#e7c27a" stroke-width="3" stroke-linecap="round"/>
-            <path d="M49 38l3.2 6.6 7.2 1-5.2 5.1 1.3 7.2-6.5-3.4-6.5 3.4 1.3-7.2-5.2-5.1 7.2-1Z" fill="#ffd23f" stroke="#5a3a2e" stroke-width="2.6" stroke-linejoin="round"/>
-          </svg>
+          <img class="dock-icon" src="Asset/icons/missions.png" alt="" draggable="false">
           <i class="dock-badge hidden" id="missionBadge" aria-hidden="true"></i>
           <span>ミッション</span>
         </button>
         <button id="btnRecords" class="dock-btn dock-records" type="button">
-          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M8 18c8-4 16-4 24 2 8-6 16-6 24-2v34c-8-4-16-4-24 2-8-6-16-6-24-2Z" fill="#fff8e6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M32 20v34" fill="none" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M12 22c6-2 11-1 16 2v28c-5-3-10-4-16-2Z" fill="#ffe3ef"/>
-            <path d="M45 26l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8Z" fill="#ffd23f" stroke="#5a3a2e" stroke-width="2.4" stroke-linejoin="round"/>
-            <path d="M14 30h10M14 36h10M14 42h8" stroke="#e7a7c3" stroke-width="2.6" stroke-linecap="round"/>
-          </svg>
+          <img class="dock-icon" src="Asset/icons/characters.png" alt="" draggable="false">
           <span>きろく</span>
         </button>
         <button id="btnRanking" class="dock-btn dock-ranking" type="button">
-          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M18 10h28v10c0 9-6 16-14 16s-14-7-14-16Z" fill="#ffd23f" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M18 14H9c0 9 4 14 11 14M46 14h9c0 9-4 14-11 14" fill="none" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M28 36h8v8h-8Z" fill="#ffd23f" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M18 44h28l4 10H14Z" fill="#ff9cc6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M32 15l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7Z" fill="#fff6a6"/>
-            <path d="M22 14c0 6 2 10 5 13" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>
-          </svg>
+          <img class="dock-icon" src="Asset/icons/returns.png" alt="" draggable="false">
           <span>ランキング</span>
         </button>
         <button id="btnHowTo" class="dock-btn dock-howto" type="button">
-          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M14 22h36c6 0 10 5 10 12v6c0 7-4 10-8 10-5 0-7-5-10-8H22c-3 3-5 8-10 8-4 0-8-3-8-10v-6c0-7 4-12 10-12Z" fill="#fff8e6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M14 30h4v-4h4v4h4v4h-4v4h-4v-4h-4Z" fill="#ff8fbf" stroke="#5a3a2e" stroke-width="2" stroke-linejoin="round"/>
-            <circle cx="44" cy="29" r="3.4" fill="#ffd23f" stroke="#5a3a2e" stroke-width="2"/>
-            <circle cx="50" cy="35" r="3.4" fill="#86e0cc" stroke="#5a3a2e" stroke-width="2"/>
-            <path d="M28 14c0-4 8-4 8 0v8" fill="none" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-          </svg>
+          <img class="dock-icon" src="Asset/icons/practice.png" alt="" draggable="false">
           <span>あそびかた</span>
         </button>
         <button id="btnMoreGames" class="dock-btn dock-games" type="button">
-          <svg class="dock-icon" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M16 8h32c3 0 5 2 5 5v6H11v-6c0-3 2-5 5-5Z" fill="#ff8fbf" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M11 19h42v35a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4Z" fill="#c8f2e6" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M17 24h30v16H17Z" fill="#6ccbef" stroke="#5a3a2e" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M24 31l2 4 4.4.6-3.2 3 .8 4.4-4-2.1-4 2.1.8-4.4-3.2-3 4.4-.6Z" fill="#ffd23f" transform="translate(8 -4) scale(.8)"/>
-            <circle cx="24" cy="49" r="3.6" fill="#ff4b5c" stroke="#5a3a2e" stroke-width="2.2"/>
-            <path d="M34 47h10M34 52h7" stroke="#5a3a2e" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M20 13h4M28 13h4M36 13h4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
-          </svg>
+          <img class="dock-icon" src="Asset/icons/games.png" alt="" draggable="false">
           <span>ほかのゲーム</span>
         </button>
       </nav>
@@ -228,6 +382,7 @@
     <!-- ============ きせかえ ============ -->
     <div id="overlayShop" class="overlay hidden">
       <div class="panel panel-wide">
+        <img class="panel-hero" src="Asset/icons/room.png" alt="">
         <h1 class="panel-title">きせかえ</h1>
         <p class="mission-lead">コインで空と雲をきせかえよう！<br><span>もっているコイン <b id="shopCoins">0</b></span></p>
         <div class="shop-list" id="shopList"></div>
@@ -265,15 +420,15 @@
             <li><b>キャラそろい</b>：1列ぜんぶ同じCosmiiで消すと、その列は得点2倍</li>
             <li><b>コンボのガード</b>：♡があれば、そろわなくても1回だけコンボが続く</li>
             <li><b>フィーバー</b>：コンボでゲージをためると3手のあいだ得点2倍＆コンボが切れない</li>
-            <li><b>雲のごほうび</b>：雲が30・45・60・75マスになるとコインやシャッフル</li>
+            <li><b>雲のごほうび</b>：雲が30・45・60・75マスになるとコイン</li>
           </ul>
-          <div class="rule-head">キャラのちから<small>（列の半分以上をしめると発動）</small></div>
+          <div class="rule-head">キャラの能力<small>（その色を10こ消すとゲージ満タン。いちばん下の顔をタップ。エンドレスでは使うたびに次の満タンまでが5こずつ長くなる。ストーリーでは、なかまになったキャラの能力だけ使える）</small></div>
           <ul class="rule-list rule-chara">
-            <li><img src="Asset/opt/chara-red.png" alt=""><b>アカマル</b>：となりのCosmiiも2つまでいっしょに消える</li>
-            <li><img src="Asset/opt/chara-green.png" alt=""><b>フタバ</b>：コンボのガードが1つふえる</li>
-            <li><img src="Asset/opt/chara-blue.png" alt=""><b>ジトメ</b>：シャッフルが1回ふえる</li>
-            <li><img src="Asset/opt/chara-purpule.png" alt=""><b>ビデル</b>：手持ちのいちばん大きいピースが1マスになる</li>
-            <li><img src="Asset/opt/chara-pink.png" alt=""><b>モモ</b>：コインが+2</li>
+            <li><img src="Asset/opt/chara-red.png" alt=""><b>アカマル「ばくはつ」</b>：えらんだマスのまわり3×3を消す</li>
+            <li><img src="Asset/opt/chara-blue.png" alt=""><b>ジトメ「ほめほめ」</b>：次に消した列の点が3倍</li>
+            <li><img src="Asset/opt/chara-green.png" alt=""><b>フタバ「にょきにょき」</b>：雲がすぐ3マス広がる</li>
+            <li><img src="Asset/opt/chara-purpule.png" alt=""><b>ビデル「へんしん」</b>：手持ちのピースがぜんぶ小さくなる</li>
+            <li><img src="Asset/opt/chara-pink.png" alt=""><b>モモ「ぽんっ」</b>：1マスのピースを1こ出す</li>
           </ul>
         </div>
         <button class="btn primary" id="btnCloseRecords" type="button">とじる</button>
@@ -308,14 +463,14 @@
     <div id="overlaySettings" class="overlay hidden">
       <div class="panel">
         <h1 class="panel-title">設定</h1>
-        <label class="toggle"><span>サウンド</span><input type="checkbox" id="optSound" checked><i></i></label>
+        <label class="toggle"><span><img class="toggle-icon sound-on" src="Asset/icons/sound-on.svg" alt=""><img class="toggle-icon sound-off" src="Asset/icons/sound-off.svg" alt="">サウンド</span><input type="checkbox" id="optSound" checked><i></i></label>
         <label class="toggle"><span>バイブレーション</span><input type="checkbox" id="optVibe" checked><i></i></label>
         <label class="name-field">
           <span>ランキング名</span>
           <input type="text" id="optPlayerName" maxlength="12" placeholder="ななしのCosmii"
                  autocomplete="off" spellcheck="false">
         </label>
-        <button class="btn with-icon" id="btnSaveHome" type="button"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 2.6 11.2h2.6V21h5.1v-5.6h3.4V21h5.1v-9.8h2.6z"/></svg>保存してホームへ</button>
+        <button class="btn with-icon" id="btnSaveHome" type="button"><img class="btn-icon" src="Asset/icons/home.svg" alt="">保存してホームへ</button>
         <button class="btn" id="btnRestart" type="button">最初からやり直す</button>
         <button class="btn primary" id="btnCloseSettings" type="button">とじる</button>
       </div>
@@ -325,5 +480,8 @@
 </div>
 <script src="vendor/gameanalytics/GameAnalytics.min.js"></script>
 <script type="module" src="js/main.js"></script>
+<div id="feverAura" aria-hidden="true"></div>
+<!-- ドラッグ中のピース。#app に演出のtransform/filterがかかってもずれないよう body 直下に置く -->
+<div id="dragLayer" aria-hidden="true"></div>
 </body>
 </html>

@@ -13,11 +13,15 @@ import { ranking } from './ranking.js';
 import { HomeMenu } from './home-menu.js';
 import { Shop } from './shop.js';
 import { loadDailyBest } from './daily.js';
+import { CHAPTERS, loadStory } from './story.js';
+import { HowTo } from './howto.js';
 
-/** ロゴの文字列。色は2色を交互に割り当てる */
-const LOGO_TEXT = 'Cosmiiブロックパズル';
-/** 前半をコーラル、後半をミントにする境目 */
-const LOGO_SPLIT = 6; // 1段目 "Cosmii" / 2段目 "ブロックパズル"
+/** ロゴ：大きなぷっくり文字（Cosmii）と、雲の上の「ブロックパズル」 */
+const LOGO_WORD = 'Cosmii';
+const LOGO_SUB = 'ブロックパズル';
+/** 文字ごとの傾き（度）と上下のずれ（em）。おもちゃっぽく少しずつ崩す */
+const LOGO_TILT = [-8, 4, -5, 6, -4, 7];
+const LOGO_LIFT = [0.02, 0.06, -0.02, 0.04, -0.03, 0.03];
 
 export interface TitleHost {
   /** ▶ が押された（中断データがあれば再開、無ければ新規） */
@@ -26,6 +30,8 @@ export interface TitleHost {
   onNewGame(): void;
   /** 「きょうのチャレンジ」が押された */
   onDaily(): void;
+  /** 「ストーリー」が押された */
+  onStory(): void;
   /** 設定を開く */
   onOpenSettings(): void;
   /** あそびかた（チュートリアルをもう一度） */
@@ -75,11 +81,14 @@ export class Title {
       this.hide();
       this.host.onDaily();
     });
-    must('btnTitleSettings').addEventListener('click', () => this.host.onOpenSettings());
-    must('btnHowTo').addEventListener('click', () => {
+    must('btnStory').addEventListener('click', () => {
       this.hide();
-      this.host.onReplayTutorial();
+      this.host.onStory();
     });
+    must('btnTitleSettings').addEventListener('click', () => this.host.onOpenSettings());
+    // あそびかた：ゲームは始めず、タイトルの上でページをめくって読む
+    const howto = new HowTo();
+    must('btnHowTo').addEventListener('click', () => howto.open());
     must('btnRecords').addEventListener('click', () => {
       this.refresh();
       this.records.classList.remove('hidden');
@@ -115,29 +124,54 @@ export class Title {
   private buildLogo(): void {
     const host = must('titleLogo');
     host.textContent = '';
-    // ふんわり影 → 白フチ → 色面 → 明るい芯
-    const layers = ['logo-glow', 'logo-halo', 'logo-tube', 'logo-fill'];
-    for (const cls of layers) {
+    const word = document.createElement('div');
+    word.className = 'toy-word';
+    // 下から：落ち影 → こげ茶のフチ → 黄色の塗り（つや付き）
+    for (const cls of ['toy-shadow', 'toy-edge', 'toy-fill']) {
       const layer = document.createElement('div');
-      layer.className = `logo-layer ${cls}`;
-      if (cls !== 'logo-fill') layer.setAttribute('aria-hidden', 'true');
-      // 2段組み：1段目 Cosmii（5体の色）、2段目 ブロックパズル（黄色）
-      const lineA = document.createElement('div');
-      const lineB = document.createElement('div');
-      lineA.className = 'logo-line logo-line-a';
-      lineB.className = 'logo-line logo-line-b';
-      layer.append(lineA, lineB);
-      [...LOGO_TEXT].forEach((ch, i) => {
+      layer.className = `toy-layer ${cls}`;
+      if (cls !== 'toy-fill') layer.setAttribute('aria-hidden', 'true');
+      [...LOGO_WORD].forEach((ch, i) => {
         const span = document.createElement('span');
+        span.className = `toy-ch tc-${i}`;
         span.textContent = ch;
-        // 1文字ずつ色を変えられるよう ch-N も付ける（Cosmii の5色を順に当てる）
-        span.className = `${i < LOGO_SPLIT ? 'ink-a' : 'ink-b'} ch-${i}`;
-        // 文字ごとにわずかに傾けて手描きらしさを出す
-        span.style.transform = `rotate(${(i % 2 === 0 ? -1 : 1) * (1.5 + (i % 3) * 0.6)}deg)`;
-        (i < LOGO_SPLIT ? lineA : lineB).appendChild(span);
+        span.style.transform = `translateY(${-(LOGO_LIFT[i] ?? 0)}em) rotate(${LOGO_TILT[i] ?? 0}deg)`;
+        // 「o」の穴にアカマルが入る（LINE TOYS の O の中のサリーのように）
+        if (i === 1 && cls === 'toy-fill') {
+          const img = document.createElement('img');
+          img.className = 'toy-o-chara';
+          img.src = imgSrc('chara-red');
+          img.alt = '';
+          img.draggable = false;
+          span.appendChild(img);
+        }
+        // 「i」の点はアカマルのような目にする（塗りの層にだけ置く）
+        if (ch === 'i' && cls === 'toy-fill') {
+          const eye = document.createElement('i');
+          eye.className = 'toy-eye';
+          span.appendChild(eye);
+        }
+        layer.appendChild(span);
       });
-      host.appendChild(layer);
+      word.appendChild(layer);
     }
+    const cloud = document.createElement('div');
+    cloud.className = 'toy-cloud';
+    for (const cls of ['toy-sub-edge', 'toy-sub-fill']) {
+      const sub = document.createElement('div');
+      sub.className = `toy-sub ${cls}`;
+      // 1文字ずつ色を変えられるよう span に分ける
+      [...LOGO_SUB].forEach((ch, i) => {
+        const span = document.createElement('span');
+        span.className = `sub-ch sc-${i}`;
+        span.textContent = ch;
+        span.style.transform = `rotate(${i % 2 === 0 ? -4 : 4}deg)`;
+        sub.appendChild(span);
+      });
+      if (cls !== 'toy-sub-fill') sub.setAttribute('aria-hidden', 'true');
+      cloud.appendChild(sub);
+    }
+    host.append(word, cloud);
   }
 
   /* ---------------- 背景を漂う Cosmii ---------------- */
@@ -182,6 +216,18 @@ export class Title {
     must('playLabel').classList.toggle('hidden', !saved);
     must('playMain').textContent = saved ? 'つづきから' : 'あそぶ';
     must('titleCoins').textContent = String(loadCoins());
+
+    // ボタンの中に小さく：あそぶ＝今週のベスト、ストーリー＝あつめた★
+    const weekly = loadWeeklyBest();
+    const allTime = loadAllTimeBest();
+    const best = must('playBest');
+    const shown = weekly > 0 ? weekly : allTime;
+    best.classList.toggle('hidden', shown <= 0);
+    best.innerHTML = shown > 0 ? `${weekly > 0 ? '今週ベスト' : 'ベスト'}<b>${shown.toLocaleString('ja-JP')}</b>` : '';
+    const story = loadStory();
+    const got = Object.values(story.stars).reduce((n, v) => n + (v ?? 0), 0);
+    const max = CHAPTERS.reduce((n, c) => n + c.stages.length * 3, 0);
+    must('titleStoryStars').innerHTML = `★<b>${got}</b> / ${max}`;
     const db = loadDailyBest();
     must('dailyBest').textContent = db > 0 ? ` ★${db}` : '';
     this.menu?.refreshBadge();

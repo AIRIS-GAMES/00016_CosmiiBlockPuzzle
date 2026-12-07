@@ -19,30 +19,55 @@ import {
 } from './config.js';
 import { Board } from './board.js';
 import { Renderer, buildPieceElement } from './render.js';
-import { PieceGenerator } from './pieces.js';
+import { PieceGenerator, SMALL_SHAPES, setFavoredColor } from './pieces.js';
 import { pickExpansionCells } from './expansion.js';
 import { DragController, type DragHost } from './input.js';
 import { Tutorial, type TutorialHost } from './tutorial.js';
 import { Title, type TitleHost } from './title.js';
+import { StoryUI, goalIcon, type StoryHost } from './story-ui.js';
+import {
+  EXTRA_MOVES,
+  EXTRA_MOVES_COST,
+  FIRST_CLEAR_COINS,
+  MOVE_BONUS,
+  STAR_COINS,
+  CHAPTERS,
+  findStage,
+  recordClear,
+  stageCells,
+  type ChapterDef,
+  type StageDef,
+} from './story.js';
 import { audio } from './audio.js';
 import { analytics } from './analytics.js';
 import { trackMission } from './missions.js';
 import {
-  AKAMARU_EXTRA,
-  AKAMARU_POINTS,
   CHARA_NAME,
   COMBO_GUARD_MAX,
   FEVER_SCORE_MULT,
-  MOMO_COINS,
   SAME_LINE_MULT,
   SHUFFLE_MAX,
-  SKILLS,
   lineCells,
-  neighborsToClear,
   newMilestones,
-  skillColors,
   uniformColor,
 } from './rules.js';
+import {
+  GAUGE_MAX,
+  GAUGE_NEED_MAX,
+  GAUGE_STEP,
+  freshNeed,
+  HEART_MULT,
+  SKILL_CELL_POINTS,
+  SKILL_DEFS,
+  SPROUT_CELLS,
+  aimArea,
+  blastCells,
+  emptyGauges,
+  feedGauges,
+  isReady,
+  normalizeGauges,
+  type Gauges,
+} from './skills.js';
 import { countDailyPlay, dailyDay, dailyRandom, loadDailyBest, recordDaily } from './daily.js';
 import * as fx from './effects.js';
 import { ranking } from './ranking.js';
@@ -65,7 +90,7 @@ import {
   clearRun,
   hasSavedRun,
 } from './storage.js';
-import { key, wait, clamp, isConnected, setRng, type SeededRandom } from './util.js';
+import { key, wait, clamp, isConnected, setRng, pickRandom, SeededRandom, setWaitScale } from './util.js';
 import type {
   CellKey,
   Coord,
@@ -94,7 +119,11 @@ const TILE_BURST_COLORS: Record<ColorName, string> = {
   purpule: '#b25cf0',
 };
 
-export class Game implements DragHost, TutorialHost, TitleHost {
+/** 能力ボタンの並び */
+const SKILL_ORDER: readonly ColorName[] = ['red', 'blue', 'green', 'purpule', 'pink'];
+
+export class Game implements DragHost, TutorialHost, TitleHost, StoryHost {
+
   private readonly board = new Board();
   private readonly renderer: Renderer;
   private readonly generator = new PieceGenerator();
@@ -116,7 +145,8 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   private feverGauge = 0;
   private feverTurns = 0;
   private feverFresh = false;
-  private shuffleItems = 1;
+  /** シャッフルはなくした（ボタンも出さない）。古い保存データとテストのために数だけ残す */
+  private shuffleItems = 0;
   /** 揃わない手を打ってもコンボを守れる残り回数 */
   private comboGuards = 1;
   /** スキル・雲のごほうびで増えた、このプレイのコイン（ゲームオーバーで配る） */
@@ -126,8 +156,27 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   private milestones = 0;
   /** きょうのチャレンジ中ならその日付、通常プレイなら null */
   private dailyDayKey: string | null = null;
+  /** ストーリーのステージ中なら、その状態 */
+  private stage: {
+    chapter: ChapterDef;
+    def: StageDef;
+    movesLeft: number;
+    /** 目標の進み（消した数・列の数など） */
+    progress: number;
+    /** コインで手数を足したか（1回まで） */
+    extended: boolean;
+  } | null = null;
+  private story!: StoryUI;
   private dailyRng: SeededRandom | null = null;
-  /** 置ける手がなく、シャッフル待ちで止まっている状態 */
+  /** キャラの能力ゲージ（その色の Cosmii を消した数） */
+  private gauges: Gauges = emptyGauges();
+  /** 満タンに必要な数（エンドレスでは使うたびにふえる） */
+  private gaugeNeed: Gauges = freshNeed();
+  /** ばくはつで、盤面の場所を選んでいる最中のキャラ */
+  private aiming: ColorName | null = null;
+  /** ほめほめ（ジトメ）：次に消した列の点が HEART_MULT 倍 */
+  private heartPending = false;
+  /** 置ける手がなく、シャッフルか能力を待って止まっている状態 */
   private pinch = false;
   /* --- コイン --- */
   private coins = 0;
@@ -166,6 +215,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     this.bubbles = new DataBubbleField(el('fxCanvas') as HTMLCanvasElement);
     this.tutorial = new Tutorial(this);
     this.title = new Title(this);
+    this.story = new StoryUI(this);
     this.stats = loadStats();
 
     this.coins = loadCoins();
@@ -181,6 +231,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   /** 起動時。盤面を用意したうえでタイトル画面を出す */
   start(): void {
     this.dailyDayKey = null;
+    this.stage = null;
     this.reset();
     this.title.show();
   }
@@ -204,6 +255,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   /** 「はじめから」。中断データは破棄する */
   onNewGame(): void {
     this.dailyDayKey = null;
+    this.stage = null;
     clearRun();
     this.stats.plays++;
     trackMission('plays', 1);
@@ -216,6 +268,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   /** きょうのチャレンジを始める（中断データは破棄） */
   onDaily(): void {
     clearRun();
+    this.stage = null;
     this.dailyDayKey = dailyDay();
     countDailyPlay(this.dailyDayKey);
     this.stats.plays++;
@@ -239,6 +292,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   /** あそびかた：チュートリアルをもう一度見る */
   onReplayTutorial(): void {
     this.dailyDayKey = null;
+    this.stage = null;
     this.reset();
     analytics.trackTutorialReplay();
     this.tutorial.start();
@@ -248,8 +302,197 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   returnToTitle(): void {
     el('overlayGameOver').classList.add('hidden');
     this.dailyDayKey = null;
+    this.stage = null;
     this.reset();
     this.title.show();
+  }
+
+  /* ================= ストーリー（StoryHost） ================= */
+
+  /** タイトルの「ストーリー」：マップを開く */
+  onStory(): void {
+    this.stage = null;
+    this.story.open();
+  }
+
+  /** マップの「＜」：タイトルへ */
+  storyToTitle(): void {
+    this.stage = null;
+    this.reset();
+    this.title.show();
+  }
+
+  currentCoins(): number {
+    this.coins = loadCoins();
+    return this.coins;
+  }
+
+  /** ステージを始める。盤面の形・置いてある Cosmii はステージの決まりどおり */
+  startStage(id: string): void {
+    const found = findStage(id);
+    if (!found) return;
+    this.dailyDayKey = null;
+    this.stage = { chapter: found.chapter, def: found.stage, movesLeft: found.stage.moves, progress: 0, extended: false };
+    for (const o of ['overlayStageClear', 'overlayStageFail', 'overlayStage']) el(o).classList.add('hidden');
+    this.story.close();
+    this.title.hide();
+    trackMission('plays', 1);
+    this.reset();
+    // 盤面をステージの形に置きかえる
+    const { active, filled } = stageCells(found.stage);
+    this.board.activeCells.clear();
+    this.board.occupiedCells.clear();
+    this.board.pendingExpansionCells.clear();
+    for (const [r, c] of active) this.board.activeCells.add(key(r, c));
+    for (const [r, c, color] of filled) this.board.occupiedCells.set(key(r, c), color);
+    this.renderer.rebuild();
+    this.renderer.fit(false);
+    this.queue = [];
+    this.renderedUids = [];
+    this.refillQueue();
+    this.renderTray(true);
+    this.updateHud();
+    analytics.trackGameStart('new');
+  }
+
+  /** しっぱいから、コインを払って手数を足す */
+  continueStage(): void {
+    const st = this.stage;
+    if (!st || st.extended) return;
+    this.coins = loadCoins();
+    if (this.coins < EXTRA_MOVES_COST) return;
+    this.coins -= EXTRA_MOVES_COST;
+    saveCoins(this.coins);
+    st.extended = true;
+    st.movesLeft += EXTRA_MOVES;
+    this.over = false;
+    this.locked = false;
+    // 置けなくてしっぱいしたときは、盤面の Cosmii を片づけてから続ける
+    if (!this.hasPlayableMove()) {
+      this.board.occupiedCells.clear();
+      this.renderer.syncTiles();
+      el('tray').classList.remove('is-dead');
+      this.queue = [];
+      this.renderedUids = [];
+      this.refillQueue();
+    }
+    this.renderTray(true);
+    this.updateHud();
+  }
+
+  /** 目標の進みを数え直す（消した Cosmii・列は stageOnCleared で足す） */
+  private stageProgress(): number {
+    const st = this.stage;
+    if (!st) return 0;
+    const g = st.def.goal;
+    if (g.type === 'score') return this.score;
+    if (g.type === 'area') return this.board.activeCount;
+    return st.progress;
+  }
+
+  private stageTarget(): number {
+    return this.stage?.def.goal.target ?? 0;
+  }
+
+  /** 消した Cosmii と列の数を、ステージの目標に足す */
+  private stageOnCleared(colors: readonly ColorName[], lineCount: number): void {
+    const st = this.stage;
+    if (!st) return;
+    const g = st.def.goal;
+    if (g.type === 'color') st.progress += colors.filter((c) => c === g.color).length;
+    else if (g.type === 'lines') st.progress += lineCount;
+  }
+
+  /**
+   * 1手ごとのステージ判定。クリアかしっぱいで終わったら true
+   */
+  private checkStageEnd(): boolean {
+    const st = this.stage;
+    if (!st) return false;
+    if (this.stageProgress() >= this.stageTarget()) {
+      void this.stageClear();
+      return true;
+    }
+    if (st.movesLeft <= 0) {
+      this.stageFail('moves');
+      return true;
+    }
+    return false;
+  }
+
+  private async stageClear(): Promise<void> {
+    const st = this.stage;
+    if (!st) return;
+    const run = this.runId;
+    this.over = true;
+    this.locked = true;
+    this.pinch = false;
+    fx.banner('クリア！', 'fever');
+    audio.maxArea();
+    // のこり手数をボーナス点に
+    const moveBonus = st.movesLeft * MOVE_BONUS;
+    if (moveBonus > 0) {
+      await wait(500);
+      if (run !== this.runId) return;
+      this.score += moveBonus;
+      el('scoreValue').textContent = String(this.score);
+      this.toast(`のこり${st.movesLeft}手ボーナス +${moveBonus}`, 'fever');
+    }
+    const result = recordClear(st.def, this.score);
+    const coins = (result.first ? FIRST_CLEAR_COINS : 0) + result.newStars * STAR_COINS;
+    if (coins > 0) {
+      this.coins = loadCoins() + coins;
+      saveCoins(this.coins);
+      el('coinCount').textContent = String(this.coins);
+    }
+    const isLast = st.chapter.stages[st.chapter.stages.length - 1] === st.def;
+    this.stats.maxCombo = Math.max(this.stats.maxCombo, this.maxCombo);
+    saveStats(this.stats);
+    trackMission('score', this.score);
+    await wait(900);
+    if (run !== this.runId) return;
+    this.story.showClear({
+      stage: st.def,
+      chapter: st.chapter,
+      score: this.score,
+      stars: result.stars,
+      coins,
+      moveBonus,
+      chapterDone: isLast && result.first,
+    });
+  }
+
+  private stageFail(reason: 'moves' | 'stuck'): void {
+    const st = this.stage;
+    if (!st) return;
+    this.over = true;
+    this.locked = true;
+    this.pinch = false;
+    audio.gameOver();
+    fx.banner(reason === 'moves' ? '手数ぎれ…' : '置けない…', 'lost');
+    const info = {
+      stage: st.def,
+      reason,
+      progress: this.stageProgress(),
+      target: this.stageTarget(),
+      canContinue: !st.extended,
+    };
+    window.setTimeout(() => this.story.showFail(info), 900);
+  }
+
+  /** ステージ中の上の表示（目標とのこり手数） */
+  private renderStageHud(): void {
+    const st = this.stage;
+    document.body.classList.toggle('is-stage', st !== null);
+    if (!st) return;
+    const goal = el('stageGoal');
+    goal.textContent = '';
+    const n = document.createElement('b');
+    n.textContent = `${Math.min(this.stageProgress(), this.stageTarget())} / ${this.stageTarget()}`;
+    goal.append(goalIcon(st.def.goal), n);
+    goal.classList.toggle('is-done', this.stageProgress() >= this.stageTarget());
+    el('stageMoves').textContent = String(st.movesLeft);
+    el('stageHud').classList.toggle('is-low', st.movesLeft <= 3);
   }
 
   /**
@@ -260,8 +503,15 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     // 演出中は盤面が確定していないので保存できない。
     // ボタン側で無効化しているが、念のためここでも弾いて取りこぼしを防ぐ。
     if (this.locked && !this.over) return;
-    if (!this.over) saveRun(this.serializeRun());
     el('overlaySettings').classList.add('hidden');
+    // ストーリーのステージは保存せず、マップへ戻る（エンドレスの中断データは消さない）
+    if (this.stage) {
+      this.stage = null;
+      this.reset();
+      this.story.open();
+      return;
+    }
+    if (!this.over) saveRun(this.serializeRun());
     this.returnToTitle();
   }
 
@@ -302,6 +552,9 @@ export class Game implements DragHost, TutorialHost, TitleHost {
       comboGuards: this.comboGuards,
       bonusCoins: this.bonusCoins,
       milestones: this.milestones,
+      gauges: { ...this.gauges },
+      gaugeNeed: { ...this.gaugeNeed },
+      heart: this.heartPending,
       ...(this.dailyDayKey ? { daily: this.dailyDayKey } : {}),
       ...(this.dailyRng ? { rngState: this.dailyRng.state } : {}),
     };
@@ -347,11 +600,17 @@ export class Game implements DragHost, TutorialHost, TitleHost {
       this.feverGauge = clamp(Math.round(saved.feverGauge ?? 0), 0, FEVER_MAX);
       this.feverTurns = clamp(Math.round(saved.feverTurns ?? 0), 0, FEVER_TURNS);
       this.feverFresh = false;
-      this.shuffleItems = clamp(Math.round(saved.shuffleItems ?? 1), 0, SHUFFLE_MAX);
+      this.shuffleItems = 0;
       this.comboGuards = clamp(Math.round(saved.comboGuards ?? 1), 0, COMBO_GUARD_MAX);
       this.bonusCoins = Math.max(0, Math.round(saved.bonusCoins ?? 0));
       this.bonusAwarded = 0;
       this.milestones = clamp(Math.round(saved.milestones ?? 0), 0, 99);
+      this.gauges = normalizeGauges(saved.gauges);
+      const need = normalizeGauges(saved.gaugeNeed);
+      for (const c of SKILL_ORDER) need[c] = Math.max(GAUGE_MAX, need[c]);
+      this.gaugeNeed = need;
+      this.heartPending = saved.heart === true;
+      this.cancelAim();
       // きょうのチャレンジは同じ日のうちだけ続きから遊べる（日付が変われば通常プレイに戻す）
       this.dailyDayKey = saved.daily && saved.daily === dailyDay() ? saved.daily : null;
       this.applyRng(this.dailyDayKey, saved.rngState);
@@ -372,9 +631,9 @@ export class Game implements DragHost, TutorialHost, TitleHost {
       el('tray').classList.remove('is-dead');
       el('overlayGameOver').classList.add('hidden');
 
-      // 復元した盤面がもう詰んでいたら、シャッフルが残っていれば使わせる
+      // 復元した盤面がもう詰んでいたら、シャッフルか能力が残っていれば使わせる
       if (!this.hasPlayableMove()) {
-        if (this.canRescueWithShuffle()) this.enterPinch();
+        if (this.canRescue()) this.enterPinch();
         else this.gameOver();
       }
       return true;
@@ -391,8 +650,16 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     this.drag.abort();
     // 画面に残った粒子はすべてプールへ返す
     this.bubbles.clear();
-    // きょうのチャレンジなら、盤面とピースを作る前に乱数を日付のものへ差し替える
-    this.applyRng(this.dailyDayKey);
+    // きょうのチャレンジなら、盤面とピースを作る前に乱数を日付のものへ差し替える。
+    // ストーリーのステージは、ステージごとに決まった順番のピースにする
+    const goal = this.stage?.def.goal;
+    setFavoredColor(goal?.type === 'color' ? goal.color : null);
+    if (this.stage) {
+      this.dailyRng = SeededRandom.fromText(`cosmii-stage-${this.stage.def.id}`);
+      setRng(this.dailyRng.next);
+    } else {
+      this.applyRng(this.dailyDayKey);
+    }
     this.board.reset();
     this.generator.reset();
     this.score = 0;
@@ -404,11 +671,16 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     this.feverGauge = 0;
     this.feverTurns = 0;
     this.feverFresh = false;
-    this.shuffleItems = 1;
+    this.shuffleItems = 0;
     this.comboGuards = 1;
     this.bonusCoins = 0;
     this.bonusAwarded = 0;
     this.milestones = 0;
+    this.gauges = emptyGauges();
+    this.gaugeNeed = freshNeed();
+    this.heartPending = false;
+    this.cancelAim();
+    this.closeSkillCard();
     this.pinch = false;
     this.revivedThisRun = false;
     this.coinsAwardedThisRun = 0;
@@ -462,16 +734,23 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   /* ================= HUD ================= */
 
   private updateHud(): void {
-    el('weeklyBest').textContent = String(this.shownBest());
+    el('weeklyBest').textContent = this.stage ? String(this.stage.def.no) : String(this.shownBest());
     const bestLabel = document.querySelector('.hud-best .hud-label');
-    if (bestLabel) bestLabel.textContent = this.dailyDayKey ? 'きょうのベスト' : '今週ベスト';
+    if (bestLabel) {
+      bestLabel.textContent = this.stage ? 'ステージ' : this.dailyDayKey ? 'きょう' : 'ベスト';
+    }
     document.body.classList.toggle('is-daily', this.dailyDayKey !== null);
     el('scoreValue').textContent = String(this.score);
 
     const badge = el('comboBadge');
     badge.className = `combo-badge ${fx.comboClass(this.comboCount)}`;
     if (this.comboCount >= 1) {
-      badge.textContent = this.comboText(this.comboCount, false);
+      badge.textContent = '';
+      const n = document.createElement('b');
+      n.textContent = String(this.comboCount);
+      const w = document.createElement('span');
+      w.textContent = ' コンボ';
+      badge.append(n, w);
       // コンボのガード（揃わない手を何回まで許すか）をハートで出す
       if (this.comboGuards > 0) {
         const g = document.createElement('span');
@@ -492,7 +771,15 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     const pct = active ? 100 : Math.round((this.feverGauge / FEVER_MAX) * 100);
     feverFill.style.width = `${Math.min(100, pct)}%`;
     feverMeter.classList.toggle('is-hot', this.feverGauge > 0 || active);
-    feverLabel.textContent = active ? `フィーバー×${FEVER_SCORE_MULT} あと${this.feverTurns}手` : 'フィーバー';
+    feverMeter.classList.toggle('is-active', active);
+    feverLabel.textContent = active ? `FEVER ×${FEVER_SCORE_MULT}・のこり${this.feverTurns}手` : 'FEVER';
+    // たまり具合は 6 つのつぶで見せる
+    const pips = el('feverPips');
+    if (pips.childElementCount !== FEVER_MAX) {
+      pips.textContent = '';
+      for (let i = 0; i < FEVER_MAX; i++) pips.appendChild(document.createElement('i'));
+    }
+    Array.from(pips.children).forEach((p, i) => p.classList.toggle('on', active || i < this.feverGauge));
     document.body.classList.toggle('is-fever', active);
 
     const shuffle = el('btnShuffle') as HTMLButtonElement;
@@ -501,20 +788,19 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     shuffle.disabled =
       this.shuffleItems <= 0 || this.over || this.isBlocked() || (this.locked && !this.pinch);
     shuffle.classList.toggle('is-urgent', this.pinch);
+    this.renderSkillBar();
+    this.renderStageHud();
     this.refreshSettingsButtons();
   }
 
-  private comboText(combo: number, withMark = true): string {
-    return withMark ? `コンボ ×${combo}` : `${combo} コンボ`;
-  }
 
   /** 得点を足す。フィーバー中は倍。実際に足した点を返す */
   private addScore(points: number): number {
     if (points <= 0) return 0;
     const gained = Math.round(points * (this.feverTurns > 0 ? FEVER_SCORE_MULT : 1));
     this.score += gained;
-    // きょうのチャレンジは週間ベスト・自己ベストとは別に記録する
-    if (!this.dailyDayKey) {
+    // きょうのチャレンジ・ストーリーは週間ベスト・自己ベストとは別に記録する
+    if (!this.dailyDayKey && !this.stage) {
       if (this.score > this.weeklyBest) {
         this.weeklyBest = this.score;
         saveWeeklyBest(this.weeklyBest);
@@ -528,7 +814,8 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     scoreEl.textContent = String(this.score);
     scoreEl.classList.add('bump');
     window.setTimeout(() => scoreEl.classList.remove('bump'), 140);
-    el('weeklyBest').textContent = String(this.shownBest());
+    if (!this.stage) el('weeklyBest').textContent = String(this.shownBest());
+    if (this.stage) this.renderStageHud();
     return gained;
   }
 
@@ -588,14 +875,36 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     return this.shuffleItems > 0 && this.generator.hasAnyPlaceableShape(this.board);
   }
 
+  /** ピンチを助けられる能力のゲージが満タンか */
+  private canRescueWithSkill(): boolean {
+    return SKILL_ORDER.some((c) => this.skillUnlocked(c) && SKILL_DEFS[c].rescue && isReady(this.gauges, c, this.gaugeNeed));
+  }
+
   /**
-   * 置ける手がなくなったが、シャッフルはまだ残っている状態。
-   * ここではゲームオーバーにせず、シャッフルを促して待つ。
+   * その能力が使えるか。エンドレスはぜんぶ使える。
+   * ストーリーは、主人公フタバの能力から始まり、なかまが増えるたびに1つずつ増える
+   * （その編より前の編で見つけたなかまの能力が使える）
+   */
+  private skillUnlocked(c: ColorName): boolean {
+    if (!this.stage) return true;
+    if (c === 'green') return true;
+    const idx = CHAPTERS.indexOf(this.stage.chapter);
+    return CHAPTERS.slice(0, Math.max(0, idx)).some((ch) => ch.friend === c);
+  }
+
+  /** 置けなくなっても、まだ立て直す手段が残っているか */
+  private canRescue(): boolean {
+    return this.canRescueWithShuffle() || this.canRescueWithSkill();
+  }
+
+  /**
+   * 置ける手がなくなったが、シャッフルか能力がまだ残っている状態。
+   * ここではゲームオーバーにせず、使ってもらうのを待つ。
    */
   private enterPinch(): void {
     this.pinch = true;
     this.locked = false;
-    fx.banner('置けない！ シャッフル', 'lost');
+    fx.banner(this.canRescueWithShuffle() ? '置けない！ シャッフル' : '置けない！ 能力を使おう', 'lost');
     this.updateHud();
     this.refreshSettingsButtons();
   }
@@ -614,8 +923,12 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     fx.banner('シャッフル', 'fever');
     audio.expand();
 
-    // 引き直しても置けなければ、そこで終わり
+    // 引き直しても置けなければ、能力が残っていればそれを待ち、なければ終わり
     if (!this.hasPlayableMove()) {
+      if (this.canRescue()) {
+        this.enterPinch();
+        return;
+      }
       this.updateHud();
       this.gameOver();
       return;
@@ -628,7 +941,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   /* ================= DragHost ================= */
 
   canStartDrag(): boolean {
-    return !this.locked && !this.over && !this.isBlocked();
+    return !this.locked && !this.over && !this.isBlocked() && this.aiming === null;
   }
 
   /**
@@ -659,8 +972,16 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   }
 
   onDragStart(): void {
+    this.closeSkillCard();
     audio.unlock();
     audio.pick();
+  }
+
+  snapPoint(piece: Piece, row: number, col: number): { x: number; y: number } | null {
+    if (!this.board.canPlace(piece.shape, row, col)) return null;
+    const c = this.renderer.gridToClient(row, col);
+    const half = this.cellPx() / 2;
+    return { x: c.x - half, y: c.y - half };
   }
 
   onDragMove(piece: Piece, row: number, col: number): void {
@@ -747,6 +1068,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     this.previewRainbowCells = [];
 
     this.runTurns++;
+    if (this.stage) this.stage.movesLeft = Math.max(0, this.stage.movesLeft - 1);
 
     // 1. ピース配置
     const placed = this.board.place(piece.shape, row, col, piece.color);
@@ -793,11 +1115,17 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     // 判定より前に呼ぶ。
     this.tutorial.notifyPlacement();
 
+    // ストーリー：目標に届いたか、手数がなくなったか
+    if (this.checkStageEnd()) {
+      this.updateHud();
+      return;
+    }
+
     // 12. ゲームオーバー判定
     // シャッフルが残っているうちは終わらせない。
     // すぐ終わらせるとボタンが無効になり、いちばん使いたい場面で使えなくなる。
     if (!this.hasPlayableMove()) {
-      if (this.canRescueWithShuffle()) {
+      if (this.canRescue()) {
         this.enterPinch();
         return;
       }
@@ -822,10 +1150,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     const sameColors = perLine
       .map((cells) => uniformColor(this.board, cells))
       .filter((c): c is ColorName => c !== null);
-    const skills = skillColors(this.board, perLine);
-    // アカマル：となりのCosmiiもいっしょに消える
-    const extra = skills.includes('red') ? neighborsToClear(this.board, lines.cells, AKAMARU_EXTRA) : [];
-    const targets = [...lines.cells, ...extra];
+    const targets = [...lines.cells];
     const nextCombo = this.comboCount + 1;
     const burstPalette = this.lineBurstPalette(targets);
     const burstCenter = this.lineBurstCenter(targets);
@@ -886,11 +1211,18 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     const lineScore = base * comboMultiplier(nextCombo);
     // キャラ揃え：同じキャラだけの列は、その列のぶんが SAME_LINE_MULT 倍
     const sameBonus = lineScore * (sameColors.length / lineCount) * (SAME_LINE_MULT - 1);
-    const extraScore = extra.length * AKAMARU_POINTS;
-    const gained = this.addScore(lineScore + sameBonus + extraScore);
+    // ほめほめ：この列の点を HEART_MULT 倍（キャラそろいのぶんも含める）
+    const heart = this.heartPending ? HEART_MULT : 1;
+    if (this.heartPending) {
+      this.heartPending = false;
+      this.toast(`ジトメのほめほめ！ ×${HEART_MULT}`, 'skill-blue');
+    }
+    const gained = this.addScore((lineScore + sameBonus) * heart);
     fx.scorePop(`+${gained}`, center.x, center.y);
     for (const c of new Set(sameColors)) this.toast(`${CHARA_NAME[c]}そろい！ ×${SAME_LINE_MULT}`, `same-${c}`);
-    this.applySkills(skills, extra.length);
+    // 消した Cosmii の色ぶん、キャラのゲージをためる
+    this.feedSkillGauges(tileColors);
+    this.stageOnCleared(tileColors, lineCount);
 
     // 7. コンボ更新
     this.stats.totalLines += lineCount;
@@ -913,49 +1245,346 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     return ok;
   }
 
-  /** キャラスキル（アカマルの追加消去は消す前に済ませてある） */
-  private applySkills(colors: readonly ColorName[], akamaruCleared: number): void {
-    for (const c of colors) {
-      switch (c) {
-        case 'red':
-          if (akamaruCleared > 0) this.toast(`${SKILLS.red.title}！ +${akamaruCleared}こ`, 'skill-red');
-          break;
-        case 'green':
-          if (this.comboGuards < COMBO_GUARD_MAX) {
-            this.comboGuards++;
-            this.toast(`${SKILLS.green.title}！ ガード+1`, 'skill-green');
-          }
-          break;
-        case 'blue':
-          if (this.shuffleItems < SHUFFLE_MAX) {
-            this.shuffleItems++;
-            this.toast(`${SKILLS.blue.title}！ シャッフル+1`, 'skill-blue');
-          }
-          break;
-        case 'purpule': {
-          // 手持ちのいちばん大きいピースを1マスにする
-          let best = -1;
-          let bestSize = 1;
-          this.queue.forEach((p, i) => {
-            if (p && p.shape.size > bestSize) {
-              best = i;
-              bestSize = p.shape.size;
-            }
-          });
-          const target = best >= 0 ? this.queue[best] : null;
-          if (target) {
-            this.queue[best] = this.generator.makeFixed('dot', target.color);
-            this.toast(`${SKILLS.purpule.title}！`, 'skill-purpule');
-          }
-          break;
-        }
-        case 'pink':
-          this.bonusCoins += MOMO_COINS;
-          this.toast(`${SKILLS.pink.title}！ コイン+${MOMO_COINS}`, 'skill-pink');
-          break;
+  /* ================= キャラの能力（ゲージ式） ================= */
+
+  /** 消した Cosmii の色ぶんゲージをためる。満タンになったら知らせる */
+  private feedSkillGauges(colors: readonly ColorName[]): void {
+    const filled = feedGauges(this.gauges, colors.filter((c) => this.skillUnlocked(c)), this.gaugeNeed);
+    for (const c of filled) {
+      this.toast(`${CHARA_NAME[c]}の「${SKILL_DEFS[c].name}」が使える！ タップしてね`, `skill-${c}`);
+    }
+    if (filled.length > 0) audio.maxArea();
+  }
+
+  /** 下の能力ボタンを作る（1回だけ） */
+  private bindSkillUi(): void {
+    const bar = el('skillBar');
+    bar.querySelectorAll('.skill-btn').forEach((b) => b.remove());
+    for (const c of SKILL_ORDER) {
+      const def = SKILL_DEFS[c];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `skill-btn skill-${c}`;
+      btn.dataset['color'] = c;
+      btn.setAttribute('aria-label', `${CHARA_NAME[c]}の${def.name}：${def.text}`);
+      const ring = document.createElement('span');
+      ring.className = 'skill-ring';
+      const img = document.createElement('img');
+      img.src = imgSrc(`chara-${c}`);
+      img.alt = '';
+      img.draggable = false;
+      ring.appendChild(img);
+      const badge = document.createElement('i');
+      badge.className = 'skill-badge';
+      badge.textContent = def.badge;
+      ring.appendChild(badge);
+      const name = document.createElement('span');
+      name.className = 'skill-name';
+      name.textContent = def.name;
+      btn.append(ring, name);
+      btn.addEventListener('click', () => this.onSkillButton(c));
+      bar.appendChild(btn);
+    }
+    el('skillCardUse').addEventListener('click', () => {
+      const c = this.cardColor;
+      this.closeSkillCard();
+      if (c) this.useSkill(c);
+    });
+    el('skillCardClose').addEventListener('click', () => this.closeSkillCard());
+
+    // ばくはつの場所選び：押している間は範囲を見せ、離したところで発動
+    const stage = el('boardStage');
+    let aimCell: { row: number; col: number } | null = null;
+    const aimAt = (ev: PointerEvent): void => {
+      if (!this.aiming) return;
+      const raw = this.renderer.clientToGrid(ev.clientX, ev.clientY);
+      const g = { row: Math.floor(raw.row), col: Math.floor(raw.col) };
+      const k = key(g.row, g.col);
+      if (!this.board.activeCells.has(k)) {
+        aimCell = null;
+        this.renderer.clearTargetHint();
+        return;
+      }
+      aimCell = g;
+      this.renderer.showTargetHint(aimArea(this.board, this.aiming, g.row, g.col));
+    };
+    stage.addEventListener('pointerdown', (ev) => {
+      if (!this.aiming) return;
+      ev.preventDefault();
+      aimAt(ev);
+    });
+    stage.addEventListener('pointermove', (ev) => {
+      // マウスは押していなくても、カーソルの場所の範囲を見せる
+      if (this.aiming && (ev.buttons || ev.pointerType === 'mouse')) aimAt(ev);
+    });
+    stage.addEventListener('pointerup', () => {
+      const c = this.aiming;
+      if (!c) return;
+      this.renderer.clearTargetHint();
+      if (aimCell) void this.runSkill(c, aimCell);
+      aimCell = null;
+    });
+  }
+
+  /** 能力ボタンのゲージと状態を描き直す */
+  private renderSkillBar(): void {
+    const bar = document.getElementById('skillBar');
+    if (!bar) return;
+    for (const btn of bar.querySelectorAll<HTMLButtonElement>('.skill-btn')) {
+      const c = normalizeColor(btn.dataset['color'] ?? '');
+      if (!c) continue;
+      const ready = isReady(this.gauges, c, this.gaugeNeed);
+      btn.classList.toggle('is-locked', !this.skillUnlocked(c));
+      btn.style.setProperty('--p', `${Math.round((this.gauges[c] / this.gaugeNeed[c]) * 100)}%`);
+      btn.classList.toggle('is-ready', ready);
+      btn.classList.toggle('is-aiming', this.aiming === c);
+      btn.classList.toggle('is-waiting', c === 'blue' && this.heartPending);
+    }
+    const hint = document.getElementById('skillHint');
+    if (hint && !hint.classList.contains('is-info')) {
+      if (this.aiming) {
+        const def = SKILL_DEFS[this.aiming];
+        hint.textContent = '';
+        const b = document.createElement('b');
+        b.textContent = `${def.name}：`;
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'skill-hint-cancel';
+        cancel.textContent = 'やめる';
+        cancel.addEventListener('click', () => {
+          this.cancelAim();
+          this.updateHud();
+        });
+        hint.append(b, document.createTextNode('盤面の消したい場所をタップ'), cancel);
+        hint.classList.remove('hidden');
+      } else {
+        hint.classList.add('hidden');
       }
     }
+  }
+
+  private cardColor: ColorName | null = null;
+
+  /** 能力のアイコンを押した：ねらい中なら取り消し、それ以外は説明カードを出す */
+  private onSkillButton(c: ColorName): void {
+    if (this.over || this.isBlocked() || this.drag.isDragging) return;
+    if (this.aiming === c) {
+      this.cancelAim();
+      this.updateHud();
+      return;
+    }
+    if (this.cardColor === c) {
+      this.closeSkillCard();
+      return;
+    }
+    this.openSkillCard(c);
+  }
+
+  /** 能力の説明カード：何ができるか、あと何こで使えるか、使えるなら「つかう！」 */
+  private openSkillCard(c: ColorName): void {
+    const def = SKILL_DEFS[c];
+    const card = el('skillCard');
+    const unlocked = this.skillUnlocked(c);
+    const ready = unlocked && isReady(this.gauges, c, this.gaugeNeed);
+    this.cardColor = c;
+    card.dataset['color'] = c;
+    (el('skillCardChara') as HTMLImageElement).src = imgSrc(`chara-${c}`);
+    el('skillCardName').textContent = def.name;
+    el('skillCardBadge').textContent = def.badge;
+    el('skillCardWho').textContent = `${CHARA_NAME[c]}の能力`;
+    el('skillCardText').textContent = def.text;
+    const left = Math.max(0, this.gaugeNeed[c] - this.gauges[c]);
+    const pct = Math.min(100, Math.round((this.gauges[c] / this.gaugeNeed[c]) * 100));
+    (el('skillCardFill') as HTMLElement).style.width = `${unlocked ? pct : 0}%`;
+    let state: string;
+    let canUse = ready;
+    if (!unlocked) state = `${CHARA_NAME[c]}がなかまになると使える`;
+    else if (!ready) state = `${CHARA_NAME[c]}をあと${left}こ消すと使える`;
+    else if (this.pinch && !def.rescue) { state = 'いまは置けないので、この能力では助からない'; canUse = false; }
+    else if (c === 'blue' && this.heartPending) { state = 'もう待っているよ。次に列を消すと3倍！'; canUse = false; }
+    else if (this.locked && !this.pinch) { state = 'うごきが終わったら使えるよ'; canUse = false; }
+    else state = def.kind === 'aim' ? '使える！ このあと盤面で場所をえらぶ' : '使える！';
+    el('skillCardLeft').textContent = state;
+    card.classList.toggle('is-ready', canUse);
+    card.classList.toggle('is-locked', !unlocked);
+    el('skillCardUse').classList.toggle('hidden', !canUse);
+    el('skillCardClose').textContent = canUse ? 'やめる' : 'とじる';
+    card.classList.remove('hidden');
+    // カードのしっぽを、押したアイコンの上に合わせる
+    const btn = document.querySelector<HTMLElement>(`#skillBar .skill-${c}`);
+    const cr = card.getBoundingClientRect();
+    if (btn && cr.width > 0) {
+      const br = btn.getBoundingClientRect();
+      card.style.setProperty('--ax', `${br.left + br.width / 2 - cr.left}px`);
+    }
+    for (const b of document.querySelectorAll('#skillBar .skill-btn')) {
+      b.classList.toggle('is-open', (b as HTMLElement).dataset['color'] === c);
+    }
+    audio.pick();
+  }
+
+  private closeSkillCard(): void {
+    this.cardColor = null;
+    el('skillCard').classList.add('hidden');
+    for (const b of document.querySelectorAll('#skillBar .skill-btn')) b.classList.remove('is-open');
+  }
+
+  /** カードの「つかう！」 */
+  private useSkill(c: ColorName): void {
+    if (this.over || this.isBlocked() || this.drag.isDragging) return;
+    const def = SKILL_DEFS[c];
+    if (!this.skillUnlocked(c) || !isReady(this.gauges, c, this.gaugeNeed)) return;
+    if (this.locked && !this.pinch) return;
+    if (this.pinch && !def.rescue) return;
+    if (c === 'blue' && this.heartPending) return;
+    audio.unlock();
+    if (def.kind === 'aim') {
+      this.aiming = c;
+      document.getElementById('skillHint')?.classList.remove('is-info');
+      window.clearTimeout(this.skillInfoTimer);
+      document.body.classList.add('is-aiming');
+      audio.pick();
+      this.updateHud();
+      return;
+    }
+    void this.runSkill(c, null);
+  }
+
+  private skillInfoTimer = 0;
+
+  private cancelAim(): void {
+    this.aiming = null;
+    document.body.classList.remove('is-aiming');
+    this.renderer.clearTargetHint();
+  }
+
+  /** 能力を出す。at はばくはつで選んだマス */
+  private async runSkill(c: ColorName, at: { row: number; col: number } | null): Promise<void> {
+    if (!isReady(this.gauges, c, this.gaugeNeed) || this.over) return;
+    const run = this.runId;
+    const def = SKILL_DEFS[c];
+    this.gauges[c] = 0;
+    // エンドレスは、使うたびに次の満タンが遠くなる（ストーリーは手数が決まっているので一定）
+    if (!this.stage) this.gaugeNeed[c] = Math.min(GAUGE_NEED_MAX, this.gaugeNeed[c] + GAUGE_STEP);
+    this.cancelAim();
+    this.locked = true;
+    this.pinch = false;
+    trackMission('skill', 1);
+    fx.banner(`${CHARA_NAME[c]}の${def.name}！`, 'fever');
     this.updateHud();
+
+    switch (c) {
+      case 'red': {
+        if (!at) break;
+        const cells = blastCells(this.board, at.row, at.col);
+        if (!(await this.clearBySkill(cells, c, run))) return;
+        break;
+      }
+      case 'green': {
+        const cells = pickExpansionCells(this.board, SPROUT_CELLS, { clearedRows: [], clearedCols: [] });
+        const shortfall = SPROUT_CELLS - cells.length;
+        if (cells.length === 0) {
+          this.addScore(shortfall * SCORE.MAX_AREA_CELL);
+        } else if (!(await this.animateExpansion(cells, shortfall, run))) {
+          return;
+        }
+        this.checkMilestones();
+        break;
+      }
+      case 'purpule':
+        // 手持ちをぜんぶ小さい（1〜2マス）ピースに変える。色はそのまま
+        this.queue = this.queue.map((p) =>
+          p ? this.generator.makeFixed(pickRandom(SMALL_SHAPES).id, p.color) : null,
+        );
+        this.renderedUids = [];
+        audio.expand();
+        break;
+      case 'blue':
+        this.heartPending = true;
+        audio.maxArea();
+        break;
+      case 'pink': {
+        // ぽんっ：1マスのピースを1こ出す。空いている枠があればそこへ、なければいちばん大きいピースと入れかえる
+        let slot = this.queue.findIndex((p) => p === null);
+        if (slot < 0) {
+          slot = 0;
+          this.queue.forEach((p, i) => {
+            if (p && p.shape.size > (this.queue[slot]?.shape.size ?? 0)) slot = i;
+          });
+        }
+        this.queue[slot] = this.generator.makeFixed('dot', 'pink');
+        this.renderedUids = [];
+        audio.expand();
+        break;
+      }
+    }
+    if (run !== this.runId) return;
+
+    // 何が起きたかを、ひとことで出す
+    const DONE: Record<ColorName, string> = {
+      red: 'まわりの3×3を消したよ',
+      blue: `次に消した列は${HEART_MULT}倍！`,
+      green: `雲が${SPROUT_CELLS}マス広がったよ`,
+      purpule: '手持ちが小さいピースになったよ',
+      pink: '1マスのピースが出たよ',
+    };
+    this.toast(`${def.name}：${DONE[c]}`, `skill-${c}`);
+    this.renderTray(true);
+    if (c === 'purpule' || c === 'pink') {
+      const tray = el('tray');
+      tray.classList.remove('skill-flash');
+      void tray.offsetWidth;
+      tray.classList.add('skill-flash');
+      window.setTimeout(() => tray.classList.remove('skill-flash'), 700);
+    }
+    if (this.checkStageEnd()) {
+      this.updateHud();
+      return;
+    }
+    if (!this.hasPlayableMove()) {
+      if (this.canRescue()) this.enterPinch();
+      else this.gameOver();
+      return;
+    }
+    this.locked = false;
+    this.updateHud();
+  }
+
+  /** ばくはつで消す。列消しより短い演出。途中でリセットされたら false */
+  private async clearBySkill(cells: readonly CellKey[], c: ColorName, run: number): Promise<boolean> {
+    if (cells.length === 0) {
+      this.toast('からぶり…', `skill-${c}`);
+      return true;
+    }
+    const centerCell = this.lineBurstCenter([...cells]);
+    const center = this.renderer.gridToClient(centerCell.row, centerCell.col);
+    const colors = cells
+      .map((k) => this.board.occupiedCells.get(k))
+      .filter((x): x is ColorName => x !== undefined);
+    const palette = buildPalette(colors, 3);
+    this.renderer.flashLine(cells);
+    this.renderer.setTileImage(cells, IMG_RAINBOW);
+    this.renderer.setTileEffect(cells, 'tile-jitter', true);
+    audio.dataBurst(Math.max(1, Math.ceil(cells.length / 4)), 3);
+    if (!(await this.hold(TIMING.preBurstShake + TIMING.preBurstSquash, run))) return false;
+
+    this.renderer.hideTiles(cells);
+    const tuning = tuningFor(3, palette);
+    for (const k of cells) {
+      const p = this.renderer.gridToClient(Math.floor(k / GRID_W), k % GRID_W);
+      this.bubbles.emitTile(p.x, p.y, tuning);
+    }
+    fx.comboBurst(3, center.x, center.y, this.lineBurstPalette([...cells]), false);
+    if (!(await this.hold(TIMING.burstHold, run))) return false;
+
+    this.renderer.resetTileEffects(cells);
+    this.board.clearCells([...cells]);
+    this.renderer.syncTiles();
+    this.stageOnCleared(colors, 0);
+    const gained = this.addScore(cells.length * SKILL_CELL_POINTS);
+    fx.scorePop(`+${gained}`, center.x, center.y);
+    this.updateHud();
+    return this.hold(TIMING.restoreDelay, run);
   }
 
   /** 雲のごほうび：広さが目標に届いたらコインとシャッフル */
@@ -988,7 +1617,14 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     const text = document.createElement('div');
     // 色はHUDのコンボバッジとは別物なので、専用クラスだけを使う
     text.className = 'combo-pop-text';
-    text.textContent = label;
+    if (lineCount >= 2) {
+      text.textContent = label;
+    } else {
+      const n = document.createElement('b');
+      n.textContent = String(combo);
+      text.append(n, ' COMBO');
+    }
+    text.dataset['lv'] = String(Math.min(combo, 5));
     pop.append(bubble, text);
     el('fxScreen').appendChild(pop);
     window.setTimeout(() => pop.remove(), 820);
@@ -1064,6 +1700,11 @@ export class Game implements DragHost, TutorialHost, TitleHost {
       return true;
     }
 
+    return this.animateExpansion(cells, shortfall, run);
+  }
+
+  /** 選んだマスへ雲を広げる演出。途中でリセットされたら false */
+  private async animateExpansion(cells: readonly CellKey[], shortfall: number, run: number): Promise<boolean> {
     // 10-1. 追加予定位置に小さな白い泡を出し、先にズームを合わせる
     for (const k of cells) this.board.pendingExpansionCells.add(k);
     this.renderer.showPendingBubbles(cells);
@@ -1131,6 +1772,11 @@ export class Game implements DragHost, TutorialHost, TitleHost {
   }
 
   private gameOver(): void {
+    // ストーリーのステージでは「置けなくなってしっぱい」
+    if (this.stage) {
+      this.stageFail('stuck');
+      return;
+    }
     this.over = true;
     this.locked = true;
     this.pinch = false;
@@ -1396,6 +2042,7 @@ export class Game implements DragHost, TutorialHost, TitleHost {
     el('btnRevive').addEventListener('click', () => this.reviveWithCoins());
     el('btnToTitle').addEventListener('click', () => this.returnToTitle());
     el('btnShuffle').addEventListener('click', () => this.useShuffleItem());
+    this.bindSkillUi();
 
     optSound.addEventListener('change', () => {
       this.options.sound = optSound.checked;
@@ -1595,6 +2242,45 @@ export class Game implements DragHost, TutorialHost, TitleHost {
       this.renderTray(true);
     }
     this.updateHud();
+  }
+
+  /** テスト用：能力ゲージを直接決める */
+  testSetGauge(c: ColorName, n: number): void {
+    this.gauges[c] = clamp(Math.round(n), 0, Math.max(GAUGE_MAX, this.gaugeNeed[c]));
+    this.updateHud();
+  }
+
+  /** テスト用：ステージの決まり（目標・手数）を書きかえられる、生のデータ */
+  testStageDef(id: string): StageDef | null {
+    return findStage(id)?.stage ?? null;
+  }
+
+  /** テスト用：演出の待ち時間を縮める（1 = ふつう） */
+  testSpeed(scale: number): void {
+    setWaitScale(scale);
+  }
+
+  /** テスト用：盤面のマスの画面座標 */
+  testGridToClient(row: number, col: number): { x: number; y: number } {
+    return this.renderer.gridToClient(row, col);
+  }
+
+  /** テスト用：手持ちピースのマス数 */
+  testQueueSizes(): (number | null)[] {
+    return this.queue.map((p) => (p ? p.shape.size : null));
+  }
+
+  /** テスト用：能力の状態 */
+  testSkills(): { gauges: Gauges; aiming: ColorName | null; heart: boolean; pinch: boolean; locked: boolean; over: boolean } {
+    return { gauges: { ...this.gauges }, aiming: this.aiming, heart: this.heartPending, pinch: this.pinch, locked: this.locked, over: this.over };
+  }
+
+  /** テスト用：置ける手がない状態で、ピンチ判定を走らせる */
+  testCheckStuck(): void {
+    if (!this.hasPlayableMove()) {
+      if (this.canRescue()) this.enterPinch();
+      else this.gameOver();
+    }
   }
 
   /** テスト用：雲のごほうびを判定する */

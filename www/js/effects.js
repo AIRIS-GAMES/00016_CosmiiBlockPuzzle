@@ -161,7 +161,7 @@ export function comboBurst(combo, x, y, palette = DEFAULT_BURST_COLORS, withPart
 }
 /** フィーバー突入時の大きなごほうび */
 export function feverBurst() {
-    banner('バグフィーバー', 'fever');
+    banner('FEVER TIME!', 'fever');
     confetti(72);
     document.body.classList.add('is-fever-pop');
     window.setTimeout(() => document.body.classList.remove('is-fever-pop'), 900);

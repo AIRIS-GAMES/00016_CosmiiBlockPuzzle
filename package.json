@@ -24,7 +24,8 @@
     "test:perf": "node tools/test-perf.mjs",
     "test:coin": "node tools/test-coin.mjs",
     "test:shuffle": "node tools/test-shuffle.mjs",
-    "test:features": "node tools/test-features.mjs"
+    "test:features": "node tools/test-features.mjs",
+    "test:story": "node tools/test-story.mjs"
   },
   "devDependencies": {
     "puppeteer": "^25.9.0",

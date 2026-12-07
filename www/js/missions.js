@@ -12,6 +12,7 @@ const ACCUMULATE = {
     combo: 'max',
     score: 'max',
     area: 'max',
+    skill: 'add',
 };
 /** ミッションの候補。1日に kind が重ならないよう3つ選ぶ */
 export const MISSION_POOL = [
@@ -27,6 +28,8 @@ export const MISSION_POOL = [
     { id: 'score4000', kind: 'score', target: 4000, reward: 10, label: '1回で4000点とる' },
     { id: 'area30', kind: 'area', target: 30, reward: 5, label: 'モコモコを30マスに広げる' },
     { id: 'area45', kind: 'area', target: 45, reward: 10, label: 'モコモコを45マスに広げる' },
+    { id: 'skill2', kind: 'skill', target: 2, reward: 5, label: 'キャラの能力を2回つかう' },
+    { id: 'skill5', kind: 'skill', target: 5, reward: 10, label: 'キャラの能力を5回つかう' },
 ];
 export const MISSIONS_PER_DAY = 3;
 export const MISSION_BONUS = 20;
