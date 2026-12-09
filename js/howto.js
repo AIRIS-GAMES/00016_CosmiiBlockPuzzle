@@ -7,12 +7,13 @@ import { ASSET_DIR } from './config.js';
 import { CHARA_NAME } from './rules.js';
 import { SKILL_DEFS } from './skills.js';
 export const HOWTO_PAGES = [
-    { kind: 'place', title: 'Cosmiiを白いマスへ置こう', body: '下の3つのピースから選んで、盤面へドラッグ。置ける場所では、ピースがマスにピタッとくっつくよ。' },
-    { kind: 'clear', title: '縦か横がそろうと消える', body: '1列ぜんぶうまると、Cosmiiが消えて点数に。いっぺんに2列・3列そろえると、もっと高い点！' },
-    { kind: 'grow', title: '続けて消すと、雲が広がる', body: '次の手でもそろえるとコンボ。2コンボからは、置ける白いマスがどんどん増えていく。このゲームでいちばん大事なところ！' },
-    { kind: 'fever', title: 'つぶが6こたまるとフィーバー', body: 'コンボのたびに上のつぶがたまる。フィーバー中の3手は点数が2倍で、コンボも切れないよ。' },
-    { kind: 'skills', title: 'なかまの能力でピンチを助ける', body: '同じ色のCosmiiを消すと、そのなかまのゲージがたまる。下のアイコンを押すと説明が出て、満タンなら「つかう！」。' },
-    { kind: 'story', title: 'ストーリーは目標をクリア', body: '決まった手数のうちに目標を達成するとクリア。点が高いほど★が増えて、ふたばのなかまが見つかっていくよ。' },
+    { kind: 'place', who: 'green', title: 'ピースを白いマスへ', body: 'ドラッグして置くだけ！' },
+    { kind: 'clear', who: 'blue', title: '縦か横をそろえて消そう', body: 'まとめて消すと高得点！' },
+    { kind: 'grow', who: 'green', title: '続けて消すと雲が広がる', body: 'コンボでマスがふえる！' },
+    { kind: 'fever', who: 'pink', title: '6つたまるとフィーバー', body: '3手のあいだ点数2倍！' },
+    { kind: 'skills', who: 'red', title: 'なかまの能力を使おう', body: '同じ色を消すとたまる！' },
+    { kind: 'jama', who: 'purpule', title: 'おじゃまに気をつけて', body: 'そろえて追いはらおう！' },
+    { kind: 'story', who: 'green', title: 'ストーリーは目標をクリア', body: '手数のうちに目標クリア！' },
 ];
 const img = (name, cls = '') => {
     const i = document.createElement('img');
@@ -149,6 +150,22 @@ export function buildIllust(kind) {
         }
         wrap.appendChild(list);
     }
+    else if (kind === 'jama') {
+        const row = document.createElement('div');
+        row.className = 'ht-jama';
+        const card = (imgName, name, note, cls = '') => {
+            const c = document.createElement('div');
+            c.className = `ht-jama-card ${cls}`;
+            const n = document.createElement('b');
+            n.textContent = name;
+            const t = document.createElement('small');
+            t.textContent = note;
+            c.append(img(imgName), n, t);
+            return c;
+        };
+        row.append(card('jama', 'ねぼすけ', '列で起こす'), card('chara-purpule', 'どろぼう', '2コンボで返す', 'is-thief'), card('kuro', 'くろい雲', '1列で晴れる'));
+        wrap.appendChild(row);
+    }
     else {
         const chips = document.createElement('div');
         chips.className = 'ht-story';
@@ -231,7 +248,15 @@ export class HowTo {
         const body = document.createElement('p');
         body.className = 'howto-body';
         body.textContent = page.body;
-        box.append(num, buildIllust(page.kind), title, body);
+        // キャラのふきだしで説明する
+        const say = document.createElement('div');
+        say.className = `howto-say howto-say-${page.who}`;
+        const face = document.createElement('img');
+        face.src = `${ASSET_DIR}chara-${page.who}.png`;
+        face.alt = '';
+        face.draggable = false;
+        say.append(face, body);
+        box.append(num, title, buildIllust(page.kind), say);
         this.stage.appendChild(box);
         [...this.dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
         this.prev.disabled = i === 0;

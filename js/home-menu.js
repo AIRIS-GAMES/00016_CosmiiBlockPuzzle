@@ -150,6 +150,16 @@ function untilMidnight() {
     const m = min % 60;
     return `あと ${h}時間${m}分 でいれかわるよ`;
 }
+/** ミッションの種類ごとに出すキャラ */
+const MISSION_FACE = {
+    lines: 'red',
+    plays: 'green',
+    place: 'pink',
+    combo: 'purpule',
+    score: 'blue',
+    area: 'blue',
+    skill: 'pink',
+};
 function coinLabel(n) {
     const span = document.createElement('span');
     span.className = 'mission-reward';
@@ -193,29 +203,36 @@ export class HomeMenu {
         for (const m of listMissions()) {
             const row = document.createElement('div');
             row.className = `mission-card${m.done ? ' is-done' : ''}${m.claimed ? ' is-claimed' : ''}`;
+            row.dataset['kind'] = m.def.kind;
+            // 左：ミッションの種類ごとのキャラ
+            const face = document.createElement('img');
+            face.className = 'mission-face';
+            face.src = `Asset/opt/chara-${MISSION_FACE[m.def.kind] ?? 'green'}.png`;
+            face.alt = '';
+            face.draggable = false;
+            const main = document.createElement('div');
+            main.className = 'mission-main';
             const title = document.createElement('div');
             title.className = 'mission-title';
             title.textContent = m.def.label;
             const bar = document.createElement('div');
             bar.className = 'mission-bar';
             const fill = document.createElement('i');
-            fill.style.width = `${Math.round((m.progress / m.def.target) * 100)}%`;
+            fill.style.width = `${Math.min(100, Math.round((m.progress / m.def.target) * 100))}%`;
             bar.appendChild(fill);
-            const count = document.createElement('div');
+            const count = document.createElement('span');
             count.className = 'mission-count';
-            count.textContent = `${m.progress} / ${m.def.target}`;
-            const foot = document.createElement('div');
-            foot.className = 'mission-foot';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'mission-btn';
-            if (m.claimed) {
-                btn.textContent = 'うけとりずみ';
-                btn.disabled = true;
-            }
-            else if (m.done) {
-                btn.textContent = 'うけとる';
-                btn.classList.add('is-ready');
+            count.textContent = `${Math.min(m.progress, m.def.target)} / ${m.def.target}`;
+            bar.appendChild(count);
+            main.append(title, bar);
+            // 右：ごほうび。クリアしたら「うけとる」、受けとったら CLEAR のはんこ
+            const side = document.createElement('div');
+            side.className = 'mission-side';
+            if (m.done && !m.claimed) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'mission-btn is-ready';
+                btn.append(coinLabel(m.def.reward), document.createTextNode('うけとる'));
                 btn.addEventListener('click', () => {
                     if (claimMission(m.def.id) > 0) {
                         this.onCoinsChanged();
@@ -223,32 +240,44 @@ export class HomeMenu {
                         this.refreshBadge();
                     }
                 });
+                side.appendChild(btn);
             }
             else {
-                btn.textContent = 'ちょうせん中';
-                btn.disabled = true;
+                side.appendChild(coinLabel(m.def.reward));
             }
-            foot.append(coinLabel(m.def.reward), btn);
-            row.append(title, bar, count, foot);
+            if (m.claimed) {
+                const stamp = document.createElement('b');
+                stamp.className = 'mission-stamp';
+                stamp.textContent = 'CLEAR';
+                row.appendChild(stamp);
+            }
+            row.append(face, main, side);
             list.appendChild(row);
         }
-        // 3つ全部でボーナス
+        // 3つ全部でボーナス：3つのつぶと、たからばこ
         const bonus = must('missionBonus');
         bonus.textContent = '';
         const st = bonusState();
-        const label = document.createElement('div');
-        label.className = 'mission-bonus-label';
-        label.textContent = `3つ全部でボーナス（${st.count} / 3）`;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'mission-btn';
-        if (st.claimed) {
-            btn.textContent = 'うけとりずみ';
-            btn.disabled = true;
+        const head = document.createElement('div');
+        head.className = 'mission-bonus-head';
+        const label = document.createElement('b');
+        label.textContent = '3つ全部でボーナス';
+        const dots = document.createElement('span');
+        dots.className = 'mission-dots';
+        for (let i = 0; i < 3; i++) {
+            const d = document.createElement('i');
+            if (i < st.count)
+                d.className = 'on';
+            dots.appendChild(d);
         }
-        else if (st.ready) {
-            btn.textContent = 'うけとる';
-            btn.classList.add('is-ready');
+        head.append(label, dots);
+        const side = document.createElement('div');
+        side.className = 'mission-side';
+        if (st.ready && !st.claimed) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'mission-btn is-ready';
+            btn.append(coinLabel(MISSION_BONUS), document.createTextNode('うけとる'));
             btn.addEventListener('click', () => {
                 if (claimBonus() > 0) {
                     this.onCoinsChanged();
@@ -256,13 +285,18 @@ export class HomeMenu {
                     this.refreshBadge();
                 }
             });
+            side.appendChild(btn);
         }
         else {
-            btn.textContent = 'まだ';
-            btn.disabled = true;
+            side.appendChild(coinLabel(MISSION_BONUS));
         }
-        bonus.classList.toggle('is-ready', st.ready);
-        bonus.append(label, coinLabel(MISSION_BONUS), btn);
+        bonus.classList.toggle('is-ready', st.ready && !st.claimed);
+        bonus.classList.toggle('is-claimed', st.claimed);
+        const chest = document.createElement('img');
+        chest.className = 'mission-chest';
+        chest.src = 'Asset/icons/returns.png';
+        chest.alt = '';
+        bonus.append(chest, head, side);
     }
 }
 //# sourceMappingURL=home-menu.js.map

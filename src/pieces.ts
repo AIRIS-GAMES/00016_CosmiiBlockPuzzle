@@ -134,24 +134,31 @@ function makePiece(shape: PieceShape, color?: ColorName): Piece {
  */
 function weightFor(shape: PieceShape, ctx: GeneratorContext): number {
   let w = shape.weight;
+  // pressure（0〜1）が高いほど「助け」を弱め、大きいピースを多くする
+  const help = (x: number): number => 1 + (x - 1) * (1 - ctx.pressure * 0.85);
 
-  // 置ける場所が少ない形は出しても仕方ないので大きく減衰させる
+  // 置ける場所が少ない形は出しても仕方ないので減衰させる
   const spots = ctx.placementCount.get(shape.id) ?? 0;
   if (spots === 0) return 0;
-  if (spots <= 2) w *= 0.35;
-  else if (spots <= 5) w *= 0.7;
+  if (spots <= 2) w *= help(0.35);
+  else if (spots <= 5) w *= help(0.7);
 
   // 空き全体が少ないときは小さいピース優先
   if (ctx.freeCount <= 10) {
-    w *= shape.size <= 2 ? 2.4 : shape.size <= 3 ? 1.0 : 0.35;
+    w *= help(shape.size <= 2 ? 2.4 : shape.size <= 3 ? 1.0 : 0.35);
   } else if (ctx.freeCount <= 18) {
-    w *= shape.size <= 2 ? 1.5 : shape.size <= 3 ? 1.1 : 0.7;
+    w *= help(shape.size <= 2 ? 1.5 : shape.size <= 3 ? 1.1 : 0.7);
   }
 
   // 大きいピースが続いた直後は小さいピースを厚くする
   if (ctx.bigStreak >= 2) {
-    w *= shape.size <= 2 ? 2.5 : shape.size >= 4 ? 0.4 : 1;
+    w *= help(shape.size <= 2 ? 2.5 : shape.size >= 4 ? 0.4 : 1);
   }
+
+  // 点が上がるほど、大きいピースが増えて小さいピースが減る
+  if (shape.size >= 5) w *= 1 + ctx.pressure * 3.5;
+  else if (shape.size === 4) w *= 1 + ctx.pressure * 2;
+  else if (shape.size <= 2) w *= 1 - ctx.pressure * 0.75;
 
   return w;
 }
@@ -160,6 +167,7 @@ interface GeneratorContext {
   readonly placementCount: ReadonlyMap<string, number>;
   readonly freeCount: number;
   readonly bigStreak: number;
+  readonly pressure: number;
 }
 
 /**
@@ -169,9 +177,15 @@ interface GeneratorContext {
 export class PieceGenerator {
   /** 直前に生成した組で「4マス以上」が続いた回数 */
   private bigStreak = 0;
+  /** むずかしさ（0＝やさしい〜1＝きびしい）。エンドレスで点が上がるほど上げる。ストーリーは0 */
+  private pressure = 0;
 
   reset(): void {
     this.bigStreak = 0;
+  }
+
+  setPressure(p: number): void {
+    this.pressure = Math.max(0, Math.min(1, p));
   }
 
   private buildContext(board: Board): GeneratorContext {
@@ -183,6 +197,7 @@ export class PieceGenerator {
       placementCount,
       freeCount: board.freeCells().length,
       bigStreak: this.bigStreak,
+      pressure: this.pressure,
     };
   }
 
@@ -210,7 +225,9 @@ export class PieceGenerator {
       // はじめの30回は「3つとも順に置ける」組み合わせだけにする（シャッフルなしでも、
       // 1つ置いたら残りが置けない、という理不尽な詰みを起こしにくくする）。
       // それでも決まらなければ、最低1つ置けること
-      const ok = attempt < 30 ? allFit(board, shapes) : shapes.some((s) => board.canPlaceAnywhere(s));
+      // むずかしくなるほど「3つとも置ける」保証を減らす（きびしいときは1つ置ければよい）
+      const fairTries = Math.round(30 * Math.max(0, 1 - this.pressure * 1.6));
+      const ok = attempt < fairTries ? allFit(board, shapes) : shapes.some((s) => board.canPlaceAnywhere(s));
       if (ok) {
         this.bigStreak = shapes.every((s) => s.size >= 4) ? this.bigStreak + 1 : 0;
         return shapes.map((s) => makePiece(s));

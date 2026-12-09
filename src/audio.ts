@@ -9,6 +9,46 @@ class AudioEngine {
   private bgm: HTMLAudioElement | null = null;
   private unlocked = false;
 
+  private hiddenNow = false;
+  private lifecycleBound = false;
+
+  /**
+   * アプリを閉じた・ホームに戻った・別のタブにした時は BGM と効果音を止め、
+   * 戻ってきたら（音がオンなら）また流す。
+   */
+  bindLifecycle(): void {
+    if (this.lifecycleBound) return;
+    this.lifecycleBound = true;
+    const sleep = (): void => {
+      this.hiddenNow = true;
+      this.pauseBgm();
+      if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend().catch(() => undefined);
+    };
+    const wake = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      this.hiddenNow = false;
+      if (!this.unlocked || !this.opts.sound) return;
+      if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+      this.playBgm();
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') sleep();
+      else wake();
+    });
+    window.addEventListener('pagehide', sleep);
+    window.addEventListener('pageshow', wake);
+    document.addEventListener('freeze', sleep);
+    document.addEventListener('resume', wake);
+    // iOS アプリ側（SceneDelegate）からも、裏に回った・戻ったを知らせてもらう
+    (window as unknown as { cosmiiAudio?: { sleep(): void; wake(): void } }).cosmiiAudio = {
+      sleep,
+      wake: () => {
+        this.hiddenNow = false;
+        wake();
+      },
+    };
+  }
+
   bindOptions(opts: GameOptions): void {
     this.opts = opts;
     if (!this.opts.sound) this.pauseBgm();
@@ -42,6 +82,8 @@ class AudioEngine {
   }
 
   private playBgm(): void {
+    // 画面が見えていない間は流さない
+    if (this.hiddenNow || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
     const bgm = this.ensureBgm();
     if (!bgm || !this.opts.sound) return;
     const play = bgm.play();

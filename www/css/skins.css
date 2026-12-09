@@ -1,0 +1,498 @@
+/* ==========================================================
+   編ごとのスキン（AIRIS GAMES のほかのゲーム風）
+   ・body[data-skin=…]    ステージを遊んでいる間（src/game.ts の renderStageHud）
+   ・body[data-mapskin=…] その編のマップと、マップの上のパネル（src/story-ui.ts）
+     rhythm … まっかな夕やけ山編：コスミーリズムダッシュ風（夜のネオン）
+     racing … さくらの丘編　　　：Cosmii ドパガキ Racing風（チェッカーとサーキット）
+     flappy … きらきら星空編　　：Flappy Cosmii風（水色の空・リボン・キャンディのしま）
+   ========================================================== */
+
+/* 斜めの太い英字（3作品とも見出しは英字が主役） */
+:root{--skin-display:"Arial Black","Helvetica Neue",var(--font)}
+
+/* ================= リズムダッシュ風 ================= */
+body.is-stage[data-skin="rhythm"]{
+  --toy-ink:#7a5cff;
+  background:linear-gradient(180deg,#0a0a26 0%,#16113f 55%,#0b0a26 100%);
+  color:#fff;
+}
+body.is-stage[data-skin="rhythm"] #sky{background:linear-gradient(180deg,#0a0a26 0%,#16113f 55%,#0b0a26 100%)}
+body.is-stage[data-skin="rhythm"] #sky > *{display:none}
+/* 上と下のネオンライン */
+body.is-stage[data-skin="rhythm"] #sky::before,
+body.is-stage[data-skin="rhythm"] #sky::after{
+  content:"";position:absolute;left:0;right:0;height:14px;
+  background:linear-gradient(180deg,transparent 0 3px,#ff4fd8 3px 5px,transparent 5px 9px,#2fe0ff 9px 11px,transparent 11px);
+  filter:drop-shadow(0 0 6px #ff4fd8);
+}
+body.is-stage[data-skin="rhythm"] #sky::before{top:calc(var(--safe-t,0px) + 4px)}
+body.is-stage[data-skin="rhythm"] #sky::after{bottom:calc(var(--safe-b,0px) + 2px)}
+body.is-stage[data-skin="rhythm"] .score-card,
+body.is-stage[data-skin="rhythm"] .hud-best,
+body.is-stage[data-skin="rhythm"] .fever-track,
+body.is-stage[data-skin="rhythm"] .stage-goal,
+body.is-stage[data-skin="rhythm"] .stage-moves{
+  background:rgba(22,18,64,.88)!important;border:2px solid #5d47d8!important;
+  box-shadow:0 0 14px rgba(110,80,255,.45),inset 0 0 0 1px rgba(255,255,255,.06)!important;color:#fff!important;
+}
+body.is-stage[data-skin="rhythm"] .score-cap{
+  background:#2fe0ff;color:#0a0a26;border:0;font-style:italic;font-family:var(--skin-display);letter-spacing:.12em;
+}
+body.is-stage[data-skin="rhythm"] #hud .score{
+  color:#fff!important;font-style:italic;font-family:var(--skin-display);
+  text-shadow:0 0 12px rgba(255,79,216,.75),3px 3px 0 #b02e9a!important;
+}
+body.is-stage[data-skin="rhythm"] .hud-best,body.is-stage[data-skin="rhythm"] .hud-best *{color:#fff!important;-webkit-text-stroke:0!important}
+body.is-stage[data-skin="rhythm"] .fever-label{color:#2fe0ff!important;font-style:italic;font-family:var(--skin-display)}
+body.is-stage[data-skin="rhythm"] .fever-pips i{background:rgba(255,255,255,.12);box-shadow:none}
+body.is-stage[data-skin="rhythm"] .fever-pips i.on{background:#2fe0ff;box-shadow:0 0 8px #2fe0ff}
+body.is-stage[data-skin="rhythm"] .fever-pips i.on:nth-child(n+4){background:#a66bff;box-shadow:0 0 8px #a66bff}
+body.is-stage[data-skin="rhythm"] .fever-pips i.on:nth-child(n+6){background:#ff4fd8;box-shadow:0 0 8px #ff4fd8}
+body.is-stage[data-skin="rhythm"] #hud .combo-badge{background:#ff4fd8;border-color:#fff;box-shadow:0 0 14px #ff4fd8;font-style:italic}
+body.is-stage[data-skin="rhythm"] .stage-goal b,body.is-stage[data-skin="rhythm"] .stage-moves b{color:#2fe0ff!important;font-style:italic}
+body.is-stage[data-skin="rhythm"] .stage-hud.is-low .stage-moves b{color:#ff4fd8!important}
+body.is-stage[data-skin="rhythm"] .blob-cell{background:linear-gradient(180deg,#2a2268,#1b1650);border-color:rgba(140,120,255,.35)}
+body.is-stage[data-skin="rhythm"] .blob-cell::after{background:rgba(47,224,255,.06);box-shadow:inset 0 0 0 1px rgba(47,224,255,.22)}
+body.is-stage[data-skin="rhythm"] .blob-shadow{background:#5d47d8;box-shadow:0 0 0 6px #5d47d8,0 0 22px 8px rgba(255,79,216,.45)}
+body.is-stage[data-skin="rhythm"] #tray::before,
+body.is-stage[data-skin="rhythm"] .skill-bar{
+  background:rgba(22,18,64,.9)!important;border:2px solid #5d47d8!important;box-shadow:0 0 14px rgba(110,80,255,.45)!important;
+}
+body.is-stage[data-skin="rhythm"] .skill-name{color:#cfc6ff}
+body.is-stage[data-skin="rhythm"] .skill-btn:not(.is-locked) .skill-ring{box-shadow:0 0 0 2px #5d47d8,0 0 10px rgba(110,80,255,.6)}
+
+/* ================= ドパガキ Racing 風 ================= */
+body.is-stage[data-skin="racing"]{
+  --toy-ink:#16161c;
+  --checker:repeating-conic-gradient(#16161c 0 25%,#fff 0 50%) 0 0/14px 14px;
+}
+body.is-stage[data-skin="racing"],
+body.is-stage[data-skin="racing"] #sky{
+  /* 青空とサーキットのアスファルト */
+  background:
+    linear-gradient(180deg,#3aa6f2 0%,#8fd4ff 20%,#bfe8ff 24%,#6b707d 24.2%,#4d515c 100%);
+}
+body.is-stage[data-skin="racing"] #sky > *{display:none}
+/* 両はしの赤白の縁石と、真ん中の白い点線 */
+body.is-stage[data-skin="racing"] #sky::before{
+  content:"";position:absolute;top:24%;bottom:0;left:0;right:0;
+  background:
+    repeating-linear-gradient(180deg,#e8202a 0 22px,#fff 22px 44px) left/12px 100% no-repeat,
+    repeating-linear-gradient(180deg,#e8202a 0 22px,#fff 22px 44px) right/12px 100% no-repeat,
+    repeating-linear-gradient(180deg,rgba(255,255,255,.55) 0 30px,transparent 30px 64px) center/6px 100% no-repeat;
+}
+/* 空と道のさかいめのチェッカー */
+body.is-stage[data-skin="racing"] #sky::after{
+  content:"";position:absolute;left:0;right:0;top:calc(24% - 7px);height:14px;background:var(--checker);
+}
+body.is-stage[data-skin="racing"] .score-card{
+  background:#16161c!important;border:3px solid #fff!important;box-shadow:0 0 0 3px #e8202a,0 5px 0 3px #8e0e14!important;
+}
+body.is-stage[data-skin="racing"] .score-cap{
+  background:var(--checker);color:transparent;border:2px solid #fff;width:64px;height:14px;padding:0;
+}
+body.is-stage[data-skin="racing"] #hud .score{
+  color:#ffd21f!important;font-style:italic;font-family:var(--skin-display);letter-spacing:.02em;
+  -webkit-text-stroke:0!important;text-shadow:3px 3px 0 #e8202a!important;
+}
+body.is-stage[data-skin="racing"] .hud-best,
+body.is-stage[data-skin="racing"] .stage-goal,
+body.is-stage[data-skin="racing"] .stage-moves{
+  background:#16161c!important;color:#fff!important;border:2px solid #fff!important;box-shadow:0 3px 0 #000!important;
+  font-style:italic;
+}
+body.is-stage[data-skin="racing"] .hud-best *{color:#fff!important;-webkit-text-stroke:0!important}
+body.is-stage[data-skin="racing"] .stage-goal b,body.is-stage[data-skin="racing"] .stage-moves b{color:#ffd21f!important;font-family:var(--skin-display);font-style:italic}
+body.is-stage[data-skin="racing"] .stage-hud.is-low .stage-moves{background:#e8202a!important}
+body.is-stage[data-skin="racing"] .stage-hud.is-low .stage-moves b{color:#fff!important}
+/* フィーバーは TURBO メーター風：黒地に黄→赤 */
+body.is-stage[data-skin="racing"] .fever-track{background:#16161c!important;border:2px solid #fff!important;box-shadow:0 3px 0 #000!important}
+body.is-stage[data-skin="racing"] .fever-label{color:#ffd21f!important;font-style:italic;font-family:var(--skin-display)}
+body.is-stage[data-skin="racing"] .fever-pips{gap:3px}
+body.is-stage[data-skin="racing"] .fever-pips i{border-radius:2px;transform:skewX(-18deg);background:#3a3a44;box-shadow:none}
+body.is-stage[data-skin="racing"] .fever-pips i.on{background:#ffd21f}
+body.is-stage[data-skin="racing"] .fever-pips i.on:nth-child(n+4){background:#ff8a1f}
+body.is-stage[data-skin="racing"] .fever-pips i.on:nth-child(n+6){background:#e8202a}
+body.is-stage[data-skin="racing"] #hud .combo-badge{background:#e8202a;border-color:#fff;box-shadow:0 3px 0 #000;font-style:italic;border-radius:6px;transform:skewX(-10deg)}
+body.is-stage[data-skin="racing"] .blob-cell{background:linear-gradient(180deg,#ffffff,#eceef2)}
+body.is-stage[data-skin="racing"] .blob-cell::after{background:rgba(22,22,28,.05);box-shadow:inset 0 3px 0 rgba(22,22,28,.08)}
+body.is-stage[data-skin="racing"] .blob-shadow{background:#16161c;box-shadow:0 0 0 7px #16161c,0 12px 0 7px #000}
+body.is-stage[data-skin="racing"] #tray::before,
+body.is-stage[data-skin="racing"] .skill-bar{
+  background:linear-gradient(180deg,#fff 0 calc(100% - 8px),#e8202a calc(100% - 8px))!important;
+  border:3px solid #16161c!important;box-shadow:0 4px 0 #000!important;
+}
+body.is-stage[data-skin="racing"] .skill-name{color:#16161c;font-style:italic}
+
+/* ================= Flappy Cosmii 風 ================= */
+body.is-stage[data-skin="flappy"]{
+  --toy-ink:#4a2a1f;
+  --teal:#1d5c63;
+  --candy:repeating-linear-gradient(135deg,#ff8fa3 0 7px,#fff 7px 14px);
+}
+body.is-stage[data-skin="flappy"],
+body.is-stage[data-skin="flappy"] #sky{
+  background:
+    linear-gradient(160deg,transparent 30%,rgba(255,255,255,.35) 30% 34%,transparent 34%),
+    linear-gradient(200deg,transparent 58%,rgba(255,240,150,.45) 58% 61%,rgba(255,170,210,.35) 61% 64%,transparent 64%),
+    linear-gradient(180deg,#3fd0ec 0%,#7fe3f3 50%,#c6f6ff 100%);
+}
+body.is-stage[data-skin="flappy"] #sky .twinkle{display:none}
+body.is-stage[data-skin="flappy"] .score-card,
+body.is-stage[data-skin="flappy"] .hud-best,
+body.is-stage[data-skin="flappy"] .fever-track{
+  background:#fffbea!important;border:3px solid var(--teal)!important;box-shadow:0 4px 0 rgba(29,92,99,.45)!important;
+}
+body.is-stage[data-skin="flappy"] .score-cap{background:var(--candy);color:var(--toy-ink);border:2px solid var(--teal);text-shadow:0 0 3px #fff}
+body.is-stage[data-skin="flappy"] #hud .score{
+  color:#fff!important;-webkit-text-stroke:6px var(--toy-ink)!important;paint-order:stroke fill;
+  text-shadow:0 4px 0 var(--toy-ink)!important;letter-spacing:.06em;
+}
+body.is-stage[data-skin="flappy"] .hud-best,body.is-stage[data-skin="flappy"] .hud-best *{color:var(--teal)!important}
+body.is-stage[data-skin="flappy"] .fever-label{color:var(--teal)!important}
+body.is-stage[data-skin="flappy"] .fever-pips i.on{background:#ff6f9c}
+body.is-stage[data-skin="flappy"] .fever-pips i.on:nth-child(n+4){background:#ff6f9c}
+body.is-stage[data-skin="flappy"] .fever-pips i.on:nth-child(n+6){background:#ff3d7f}
+body.is-stage[data-skin="flappy"] #hud .combo-badge{background:var(--teal);border-color:#fffbea;box-shadow:0 3px 0 rgba(29,92,99,.45)}
+/* ステージの目標と手数は、こい青緑のチップ（Flappy の「Fly through the ring」風） */
+body.is-stage[data-skin="flappy"] .stage-goal,
+body.is-stage[data-skin="flappy"] .stage-moves{
+  background:var(--teal)!important;color:#fff!important;border:3px solid #fffbea!important;box-shadow:0 4px 0 rgba(29,92,99,.45)!important;
+}
+body.is-stage[data-skin="flappy"] .stage-goal b,body.is-stage[data-skin="flappy"] .stage-moves b{color:#ffe36b!important}
+body.is-stage[data-skin="flappy"] .stage-hud.is-low .stage-moves{background:#ff6f9c!important}
+body.is-stage[data-skin="flappy"] .blob-cell{background:radial-gradient(55% 42% at 35% 26%,#fff,transparent 72%),linear-gradient(180deg,#fffef6,#fff3d6)}
+body.is-stage[data-skin="flappy"] .blob-shadow{background:var(--teal);box-shadow:0 0 0 7px var(--teal),0 12px 0 7px rgba(29,92,99,.55)}
+body.is-stage[data-skin="flappy"] #tray::before,
+body.is-stage[data-skin="flappy"] .skill-bar{
+  background:var(--candy) top/100% 9px no-repeat,#fffbea!important;
+  border:3px solid var(--teal)!important;box-shadow:0 4px 0 rgba(29,92,99,.45)!important;
+}
+body.is-stage[data-skin="flappy"] .skill-bar{padding-top:14px}
+body.is-stage[data-skin="flappy"] .skill-name{color:var(--teal)}
+
+/* ================= マップ ================= */
+/* --- リズムダッシュ風：夜のネオン --- */
+body[data-mapskin="rhythm"] .story-screen{
+  background:
+    linear-gradient(180deg,transparent 0 calc(var(--safe-t,0px) + 3px),#ff4fd8 0 calc(var(--safe-t,0px) + 5px),transparent 0 calc(var(--safe-t,0px) + 9px),#2fe0ff 0 calc(var(--safe-t,0px) + 11px),transparent 0) top/100% 20px no-repeat,
+    radial-gradient(ellipse at 50% 110%,rgba(255,79,216,.35),transparent 60%),
+    linear-gradient(180deg,#0a0a26 0%,#1a1250 60%,#2a1460 100%);
+  --isl-top:#3b2e8f;--isl-rim:#7a5cff;--isl-hi:#5a48c8;
+  --isl-cliff:#1f1a5a;--isl-cliff-d:#161245;--isl-cliff-m:#1a1650;--isl-cliff-dd:#100d36;
+  --isl-stone:#2fe0ff;--isl-stone-l:#8ff0ff;
+  --isl-tree1:#ff4fd8;--isl-tree2:#ff86e6;--isl-tree3:#2fe0ff;
+}
+body[data-mapskin="rhythm"] .map-cloud{display:none}
+body[data-mapskin="rhythm"] .story-title,
+body[data-mapskin="rhythm"] .story-stars,
+body[data-mapskin="rhythm"] .story-talks-btn,
+body[data-mapskin="rhythm"] .chapter-arrow{
+  background:rgba(22,18,64,.9)!important;color:#fff!important;border:2px solid #5d47d8!important;
+  box-shadow:0 0 12px rgba(110,80,255,.5)!important;
+}
+body[data-mapskin="rhythm"] .story-title{font-style:italic}
+body[data-mapskin="rhythm"] .story-back span,body[data-mapskin="rhythm"] .story-back{color:#fff}
+body[data-mapskin="rhythm"] .node-badge{
+  background:#16113f;color:#2fe0ff;border-color:#2fe0ff;box-shadow:0 0 12px #2fe0ff,0 4px 0 #0a0a26;font-style:italic;
+}
+body[data-mapskin="rhythm"] .node-badge b{color:#2fe0ff}
+body[data-mapskin="rhythm"] .bridge .planks{stroke:#ff4fd8}
+body[data-mapskin="rhythm"] .bridge .rope{stroke:#2fe0ff}
+body[data-mapskin="rhythm"] .story-friend .friend-tag{background:#ff4fd8;color:#fff;border-color:#fff}
+
+/* --- Racing 風：青空・チェッカー・赤白 --- */
+body[data-mapskin="racing"] .story-screen{
+  --checker-g:repeating-conic-gradient(#16161c 0 25%,#fff 0 50%);
+  --isl-top:#6b707d;--isl-rim:#e8202a;--isl-hi:#8a8f9c;
+  --isl-cliff:#c9573a;--isl-cliff-d:#9e3f28;--isl-cliff-m:#b24a31;--isl-cliff-dd:#83321f;
+  --isl-stone:#ffd21f;--isl-stone-l:#ffe680;
+  --isl-tree1:#ff7aa8;--isl-tree2:#ffa3c4;--isl-tree3:#ffd1e2;
+}
+body[data-mapskin="racing"] .story-title{
+  background:#16161c!important;color:#ffd21f!important;border:3px solid #fff!important;
+  box-shadow:0 0 0 3px #e8202a,0 5px 0 3px #8e0e14!important;font-style:italic;letter-spacing:.04em;
+}
+body[data-mapskin="racing"] .story-stars,
+body[data-mapskin="racing"] .story-talks-btn{background:#16161c!important;color:#fff!important;border:2px solid #fff!important;box-shadow:0 3px 0 #000!important}
+body[data-mapskin="racing"] .chapter-arrow{background:#e8202a!important;color:#fff!important;border:2px solid #fff!important}
+body[data-mapskin="racing"] .node-badge{
+  background:#ffd21f;color:#16161c;border-color:#16161c;border-radius:10px;transform:skewX(-10deg);font-style:italic;
+  box-shadow:0 4px 0 #16161c;
+}
+body[data-mapskin="racing"] .bridge .planks{stroke:#fff;stroke-dasharray:8 6}
+body[data-mapskin="racing"] .bridge .rope{stroke:#e8202a}
+body[data-mapskin="racing"] .story-friend .friend-tag{background:#e8202a;color:#fff;border-color:#16161c;font-style:italic}
+
+/* --- Flappy 風：水色の空・リボン・キャンディのしま --- */
+body[data-mapskin="flappy"] .story-screen{
+  background:
+    linear-gradient(160deg,transparent 22%,rgba(255,255,255,.35) 22% 26%,transparent 26%),
+    linear-gradient(205deg,transparent 52%,rgba(255,240,150,.5) 52% 55%,rgba(255,170,210,.4) 55% 58%,rgba(170,150,255,.3) 58% 61%,transparent 61%),
+    linear-gradient(180deg,#3fd0ec 0%,#7fe3f3 55%,#c6f6ff 100%);
+  --isl-top:#bff0a0;--isl-rim:#7fd27a;--isl-hi:#dbf8c4;
+  --isl-cliff:#ffb4c8;--isl-cliff-d:#f08aa8;--isl-cliff-m:#f79fb8;--isl-cliff-dd:#e27596;
+  --isl-stone:#fff6c4;--isl-stone-l:#fffbe2;
+  --isl-tree1:#ffe36b;--isl-tree2:#ff9fc2;--isl-tree3:#a6e8ff;
+}
+body[data-mapskin="flappy"] .story-title{
+  background:#fffbea!important;color:#4a2a1f!important;border:3px solid #1d5c63!important;box-shadow:0 4px 0 rgba(29,92,99,.45)!important;
+}
+body[data-mapskin="flappy"] .story-stars,
+body[data-mapskin="flappy"] .story-talks-btn{background:#1d5c63!important;color:#fff!important;border:3px solid #fffbea!important;box-shadow:0 3px 0 rgba(29,92,99,.4)!important}
+body[data-mapskin="flappy"] .chapter-arrow{background:#fffbea!important;color:#1d5c63!important;border:2px solid #1d5c63!important}
+body[data-mapskin="flappy"] .node-badge{background:#fffbea;color:#4a2a1f;border-color:#1d5c63;box-shadow:0 4px 0 #1d5c63}
+body[data-mapskin="flappy"] .bridge .planks{stroke:#ff8fa3}
+body[data-mapskin="flappy"] .bridge .rope{stroke:#1d5c63}
+body[data-mapskin="flappy"] .story-friend .friend-tag{background:#1d5c63;color:#fff;border-color:#fffbea}
+
+/* ---- マップの上のパネルと、ステージのクリア・失敗パネル：見出しの帯だけ色を合わせる ---- */
+body[data-mapskin="rhythm"] .overlay .panel-title,body.is-stage[data-skin="rhythm"] .overlay .panel-title{
+  background:linear-gradient(180deg,#2a1d78,#16113f)!important;color:#fff!important;font-style:italic;box-shadow:0 0 14px rgba(255,79,216,.5)!important;
+}
+body[data-mapskin="racing"] .overlay .panel-title,body.is-stage[data-skin="racing"] .overlay .panel-title{
+  background:#16161c!important;color:#ffd21f!important;font-style:italic;
+  border-bottom:6px solid transparent;border-image:repeating-conic-gradient(#16161c 0 25%,#fff 0 50%) 0 0/12px 12px;
+}
+body[data-mapskin="flappy"] .overlay .panel-title,body.is-stage[data-skin="flappy"] .overlay .panel-title{
+  background:#1d5c63!important;color:#fff!important;
+  box-shadow:inset 0 -7px 0 -1px #fff,0 0 0!important;
+}
+
+@media (prefers-reduced-motion:reduce){body[data-skin] #sky::before,body[data-skin] #sky::after{filter:none}}
+
+/* 文字のフチ・影の残りを消す（スキンの色だけで読ませる） */
+body.is-stage[data-skin] .hud-best,body.is-stage[data-skin] .hud-best *,
+body.is-stage[data-skin] .fever-label{-webkit-text-stroke:0!important;text-shadow:none!important}
+body.is-stage[data-skin="flappy"] .fever-meter.is-active .fever-label,
+body.is-stage[data-skin="rhythm"] .fever-meter.is-active .fever-label,
+body.is-stage[data-skin="racing"] .fever-meter.is-active .fever-label{color:#fff!important}
+/* Racing のマップ：上にもチェッカーと、ななめのスピード線 */
+body[data-mapskin="racing"] .story-screen{
+  background:
+    var(--checker-g) left top/16px 16px repeat-x,
+    var(--checker-g) left bottom/16px 16px repeat-x,
+    repeating-linear-gradient(115deg,transparent 0 80px,rgba(255,255,255,.18) 80px 84px,transparent 84px 170px),
+    linear-gradient(180deg,#2f9cec 0%,#7fd0ff 55%,#d6f1ff 100%);
+}
+/* 長い編の名前（スターダッシュサーキット編）でも矢印にかからないように */
+body[data-mapskin="racing"] .story-title{letter-spacing:-.02em!important;padding:5px 10px!important;font-size:clamp(11px,3.3vw,15px)!important;margin:0 4px}
+
+/* ==========================================================
+   能力のカットイン：画面のまん中をキャラが大きく横切る
+   ========================================================== */
+.cutin{position:fixed;inset:0;z-index:120;pointer-events:none;display:flex;align-items:center;justify-content:center;
+  --c:#ff7aa8;--c2:#ffb3cf;animation:cutinDim 1.25s ease-out forwards}
+@keyframes cutinDim{0%{background:rgba(20,10,30,0)}12%{background:rgba(20,10,30,.42)}75%{background:rgba(20,10,30,.42)}100%{background:rgba(20,10,30,0)}}
+.cutin.skill-red{--c:#ff3b4a;--c2:#ff9b6a}
+.cutin.skill-blue{--c:#3f8df0;--c2:#7fd8ff}
+.cutin.skill-green{--c:#4cbf3a;--c2:#c4f06a}
+.cutin.skill-purpule{--c:#9b55e6;--c2:#e19bff}
+.cutin.skill-pink{--c:#f0559a;--c2:#ffb3d6}
+.cutin.tier-1{--c:#1b2a7a;--c2:#6a7dff}
+.cutin.tier-2{--c:#b03cff;--c2:#ff6fb5}
+.cutin-flash{position:absolute;inset:0;background:#fff;opacity:0;animation:cutinFlash .35s ease-out}
+@keyframes cutinFlash{0%{opacity:.85}100%{opacity:0}}
+.cutin-band{
+  position:relative;width:140%;height:clamp(130px,20vh,170px);display:flex;align-items:center;gap:4%;padding-left:18%;
+  background:linear-gradient(100deg,var(--c) 0%,var(--c2) 100%);
+  border-top:5px solid #fff;border-bottom:5px solid #fff;box-shadow:0 0 0 4px var(--toy-ink),0 14px 30px rgba(0,0,0,.35);
+  transform:rotate(-8deg);overflow:hidden;
+  animation:cutinBand 1.25s cubic-bezier(.2,.9,.2,1) forwards;
+}
+@keyframes cutinBand{
+  0%{transform:rotate(-8deg) translateX(100%)}
+  18%{transform:rotate(-8deg) translateX(0)}
+  78%{transform:rotate(-8deg) translateX(-2%)}
+  100%{transform:rotate(-8deg) translateX(-110%)}
+}
+/* 流れるスピード線 */
+.cutin-lines{position:absolute;inset:0;width:200%;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.0) 0 26px,rgba(255,255,255,.35) 26px 30px,rgba(255,255,255,0) 30px 70px);
+  animation:cutinLines .5s linear infinite}
+@keyframes cutinLines{to{transform:translateX(-70px)}}
+.cutin-chara{position:relative;height:150%;margin-top:6%;flex:0 0 auto;filter:drop-shadow(0 6px 0 rgba(0,0,0,.25));
+  animation:cutinChara 1.25s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes cutinChara{0%{transform:translateX(-60px) scale(.7)}22%{transform:translateX(0) scale(1.08)}35%,100%{transform:scale(1)}}
+.cutin-text{position:relative;display:flex;flex-direction:column;gap:6px;transform:rotate(0deg)}
+.cutin-text b{
+  font-size:clamp(34px,10vw,52px);font-weight:900;line-height:1;color:#fff;letter-spacing:.02em;white-space:nowrap;
+  -webkit-text-stroke:8px var(--toy-ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--toy-ink);
+  animation:cutinTitle 1.25s cubic-bezier(.2,1.6,.4,1) forwards;
+}
+@keyframes cutinTitle{0%,10%{transform:scale(.3);opacity:0}24%{transform:scale(1.15);opacity:1}34%,100%{transform:scale(1)}}
+.cutin-text span{font-size:clamp(11px,3.2vw,14px);font-weight:900;color:#fff;max-width:56vw;
+  padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.28);white-space:normal;line-height:1.35}
+@media (prefers-reduced-motion:reduce){.cutin-lines{animation:none}}
+
+/* まん中からピンクにひっくり返る */
+.tile.tile-flip{animation:tileFlip .32s ease-out}
+@keyframes tileFlip{0%{transform:scaleX(1)}45%{transform:scaleX(.1)}100%{transform:scaleX(1)}}
+
+/* ==========================================================
+   おじゃまの「ねぼすけ」：すやすや息をしている
+   ========================================================== */
+.tile.tile-jama{animation:jamaSleep 2.4s ease-in-out infinite}
+@keyframes jamaSleep{0%,100%{transform:scale(1)}50%{transform:scale(.94,1.02)}}
+.toast.toast-jama{background:#6a5fa8;color:#fff}
+
+/* ==========================================================
+   エンドレス：10000点で「よぞら」、30000点で「ギャラクシー」
+   ========================================================== */
+body[data-tier="1"],body[data-tier="1"] #sky{
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 72% 12%,#fff 98%,transparent),
+    radial-gradient(2px 2px at 38% 32%,#fff6c2 98%,transparent),radial-gradient(1.5px 1.5px at 88% 40%,#fff 98%,transparent),
+    radial-gradient(1.5px 1.5px at 22% 62%,#fff 98%,transparent),radial-gradient(2px 2px at 62% 78%,#fff6c2 98%,transparent),
+    radial-gradient(1.5px 1.5px at 8% 88%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 92% 84%,#fff 98%,transparent),
+    linear-gradient(180deg,#0e1846 0%,#22307a 55%,#3a3f8f 100%);
+}
+body[data-tier="1"] #sky > *{opacity:.25}
+body[data-tier="1"] .score-card,
+body[data-tier="1"] .hud-best,
+body[data-tier="1"] .fever-track{background:#16205a!important;border-color:#ffd25a!important;box-shadow:0 4px 0 #0a1038,0 0 14px rgba(255,210,90,.35)!important}
+body[data-tier="1"] #hud .score{color:#ffd25a!important;text-shadow:0 0 12px rgba(255,210,90,.6)!important}
+body[data-tier="1"] .score-cap{background:#ffd25a;color:#16205a}
+body[data-tier="1"] .hud-best,body[data-tier="1"] .hud-best *,body[data-tier="1"] .fever-label{color:#fff!important;-webkit-text-stroke:0!important;text-shadow:none!important}
+body[data-tier="1"] .fever-pips i{background:rgba(255,255,255,.14);box-shadow:none}
+body[data-tier="1"] .blob-shadow{background:#ffd25a;box-shadow:0 0 0 7px #ffd25a,0 0 26px 10px rgba(255,210,90,.45)}
+body[data-tier="1"] .blob-cell{background:linear-gradient(180deg,#f4f6ff,#dfe5ff)}
+body[data-tier="1"] #tray::before,body[data-tier="1"] .skill-bar{background:rgba(22,32,90,.92)!important;border-color:#ffd25a!important;box-shadow:0 4px 0 #0a1038!important}
+body[data-tier="1"] .skill-name{color:#fff}
+
+body[data-tier="2"],body[data-tier="2"] #sky{
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%,#fff 98%,transparent),radial-gradient(2px 2px at 72% 12%,#fff 98%,transparent),
+    radial-gradient(1.5px 1.5px at 38% 32%,#fff 98%,transparent),radial-gradient(2px 2px at 88% 40%,#ffe8ff 98%,transparent),
+    radial-gradient(1.5px 1.5px at 22% 62%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 62% 78%,#fff 98%,transparent),
+    radial-gradient(ellipse at 20% 30%,rgba(255,111,181,.45),transparent 55%),
+    radial-gradient(ellipse at 85% 70%,rgba(111,200,255,.4),transparent 55%),
+    linear-gradient(180deg,#1a0838 0%,#3b1270 55%,#5a1a7a 100%);
+}
+body[data-tier="2"] #sky > *{opacity:.2}
+body[data-tier="2"] .score-card,
+body[data-tier="2"] .hud-best,
+body[data-tier="2"] .fever-track{background:#2a0e55!important;border-color:#ff8fd8!important;box-shadow:0 4px 0 #12052a,0 0 16px rgba(255,111,181,.5)!important}
+body[data-tier="2"] #hud .score{
+  background:linear-gradient(90deg,#ff6fb5,#ffd25a,#6fe3ff,#b07bff);-webkit-background-clip:text;background-clip:text;
+  color:transparent!important;text-shadow:none!important;
+}
+body[data-tier="2"] .score-cap{background:linear-gradient(90deg,#ff6fb5,#b07bff);color:#fff}
+body[data-tier="2"] .hud-best,body[data-tier="2"] .hud-best *,body[data-tier="2"] .fever-label{color:#fff!important;-webkit-text-stroke:0!important;text-shadow:none!important}
+body[data-tier="2"] .fever-pips i{background:rgba(255,255,255,.14);box-shadow:none}
+body[data-tier="2"] .blob-shadow{background:#ff8fd8;box-shadow:0 0 0 7px #ff8fd8,0 0 0 11px #6fe3ff,0 0 30px 14px rgba(176,123,255,.55)}
+body[data-tier="2"] .blob-cell{background:linear-gradient(180deg,#fff6ff,#f0e2ff)}
+body[data-tier="2"] #tray::before,body[data-tier="2"] .skill-bar{background:rgba(42,14,85,.92)!important;border-color:#ff8fd8!important;box-shadow:0 4px 0 #12052a!important}
+body[data-tier="2"] .skill-name{color:#fff}
+/* カットインの中身を画面の幅に収める */
+.cutin-band{padding-left:17%;gap:2%}
+.cutin-chara{height:108%;max-width:34vw;object-fit:contain;margin-top:8%}
+.cutin-text b{font-size:clamp(28px,8.4vw,44px);-webkit-text-stroke:7px var(--toy-ink)}
+.cutin-text span{max-width:52vw}
+.cutin.tier .cutin-text b{font-size:clamp(22px,6.6vw,34px)}
+.cutin.tier .cutin-chara{max-width:28vw}
+
+/* ==========================================================
+   イベント：黒いコスミーのいたずら
+   ========================================================== */
+#hud{position:relative}
+.event-chip{
+  position:absolute;left:50%;top:calc(100% + 6px);translate:-50% 0;z-index:15;
+  max-width:94%;padding:5px 14px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:#2e2446;color:#ffd64a;border:3px solid #ffd64a;box-shadow:0 3px 0 #120c20,0 0 14px rgba(255,214,74,.45);
+  font-size:12px;font-weight:900;animation:eventChipIn .3s cubic-bezier(.2,1.5,.4,1);
+}
+.event-chip.hidden{display:none}
+@keyframes eventChipIn{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+/* カットインの悪役：黒いシルエットに光る目 */
+.cutin.villain{--c:#1e1530;--c2:#4a2f7a}
+.cutin.villain .cutin-chara{filter:brightness(.12) drop-shadow(0 0 10px #ffd64a)}
+.cutin.villain .cutin-text b{color:#ffd64a}
+/* くろい雲のマス */
+.tile.tile-kuro{animation:kuroShake 1.4s ease-in-out infinite}
+@keyframes kuroShake{0%,100%{transform:translateX(0)}50%{transform:translateX(1.5px)}}
+/* 持っていかれたピース */
+.tray-slot.is-stolen{position:relative}
+.tray-slot .stolen-piece{filter:brightness(0) opacity(.35);pointer-events:none}
+.tray-slot .stolen-tag{position:absolute;left:50%;bottom:4px;translate:-50% 0;white-space:nowrap;
+  padding:2px 8px;border-radius:999px;background:#2e2446;color:#ffd64a;font-size:10px;font-weight:900;border:2px solid #ffd64a}
+.toast.toast-villain{background:#2e2446;color:#ffd64a}
+.toast.toast-event-win{background:#ffd64a;color:#2e2446}
+.cutin.villain .cutin-text b{font-size:clamp(22px,6.6vw,34px)}
+.cutin.villain .cutin-chara{max-width:28vw}
+.event-chip{font-size:11px;padding:4px 12px;top:calc(100% + 3px)}
+
+
+/* ==========================================================
+   能力のカットイン：顔を大きく、手書き文字で能力名
+   ・上に小さく SKILL、まん中に手書きの能力名（白＋キャラ色のずらし影）、下にだれの能力か
+   ========================================================== */
+.cutin.skill .cutin-band{justify-content:center;padding-left:0;gap:3%}
+.cutin.skill .cutin-chara{height:96%;margin-top:0;max-width:34vw}
+.cutin.skill .cutin-text{align-items:flex-start;gap:2px;transform:rotate(-3deg)}
+.cutin.skill .cutin-text::before{
+  content:"SKILL";font-family:var(--skin-display);font-style:italic;font-weight:900;font-size:12px;letter-spacing:.32em;
+  color:#fff;padding:1px 10px 1px 12px;border-radius:999px;border:2px solid #fff;margin-bottom:2px;
+  animation:cutinKicker 1.25s ease-out both;
+}
+@keyframes cutinKicker{0%,12%{opacity:0;transform:translateX(18px)}26%,100%{opacity:1;transform:none}}
+.cutin.skill .cutin-text b{
+  font-family:"CosmiiLogo",var(--font);font-weight:400;font-size:clamp(38px,11.5vw,58px);line-height:1.05;letter-spacing:.02em;
+  color:#fff;-webkit-text-stroke:9px var(--toy-ink);paint-order:stroke fill;
+  text-shadow:4px 5px 0 var(--toy-ink),7px 8px 0 color-mix(in srgb,var(--c) 70%,#fff);
+}
+.cutin.skill .cutin-text span{
+  max-width:none;background:none;padding:0 0 0 4px;font-size:12px;letter-spacing:.1em;color:#fff;
+  text-shadow:0 2px 0 rgba(0,0,0,.25);
+}
+/* 帯にキラッと光が走る */
+.cutin.skill .cutin-band::after{
+  content:"";position:absolute;top:-20%;bottom:-20%;width:18%;left:-30%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);
+  animation:cutinShine 1.25s ease-out forwards;
+}
+@keyframes cutinShine{0%,20%{transform:translateX(0)}60%,100%{transform:translateX(900%)}}
+/* 能力のカットインは「〇〇の能力」の小さい文字を出さない（つぶれて読めないので） */
+.cutin.skill .cutin-text span{display:none}
+
+/* ==========================================================
+   フィーバーをもっと派手に
+   ・はじまりに虹色のカットイン
+   ・空のうしろで虹の光がゆっくり回る
+   ・画面のふちから星がのぼる
+   ・点数が虹色になって弾む
+   ========================================================== */
+.cutin.fever{--c:#ff4f8b;--c2:#ffb524}
+.cutin.fever .cutin-band{background:linear-gradient(100deg,#ff4f8b,#ffb524,#59d98e,#4fb4ff,#b06bff)}
+.cutin.fever .cutin-text b{font-family:var(--skin-display);font-style:italic;font-size:clamp(26px,7.6vw,40px);letter-spacing:.01em}
+.cutin.fever .cutin-chara{max-width:26vw}
+#feverRays{
+  position:absolute;left:50%;top:50%;width:180vmax;height:180vmax;margin:-90vmax 0 0 -90vmax;pointer-events:none;opacity:0;
+  background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.0) 0 9deg,rgba(255,255,255,.28) 9deg 18deg);
+  transition:opacity .4s;
+}
+body.is-fever #feverRays{opacity:1;animation:feverRays 14s linear infinite;will-change:transform}
+@keyframes feverRays{to{transform:rotate(360deg)}}
+body.is-fever #sky{background:linear-gradient(180deg,#ff8fb8 0%,#ffc56b 45%,#9fe3ff 100%)!important;transition:background .4s}
+/* 画面のふちから星がのぼる */
+#feverAura i{position:absolute;bottom:-20px;width:14px;height:14px;opacity:0;
+  background:#fff;clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%)}
+body.is-fever #feverAura i{animation:feverStar 2.6s linear infinite}
+#feverAura i:nth-child(1){left:4%;animation-delay:0s}
+#feverAura i:nth-child(2){left:12%;animation-delay:.9s;background:#ffe36b}
+#feverAura i:nth-child(3){left:22%;animation-delay:1.7s;background:#ff9fc2}
+#feverAura i:nth-child(4){left:78%;animation-delay:.4s;background:#9fe3ff}
+#feverAura i:nth-child(5){left:88%;animation-delay:1.3s}
+#feverAura i:nth-child(6){left:95%;animation-delay:2.1s;background:#ffe36b}
+#feverAura i:nth-child(7){left:50%;animation-delay:1s;background:#c9a6ff}
+#feverAura i:nth-child(8){left:66%;animation-delay:2.4s;background:#ff9fc2}
+@keyframes feverStar{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(-105vh) rotate(360deg);opacity:0}}
+/* 点数が虹色で弾む */
+body.is-fever #hud .score{
+  background:linear-gradient(90deg,#ff4f8b,#ffb524,#59d98e,#4fb4ff,#b06bff);-webkit-background-clip:text;background-clip:text;
+  color:transparent!important;-webkit-text-stroke:0!important;text-shadow:none!important;
+  animation:feverScore .5s ease-in-out infinite alternate;
+}
+@keyframes feverScore{to{transform:scale(1.06)}}
+body.is-fever .score-card{box-shadow:0 0 0 3px #ff4f8b,0 0 18px 4px rgba(255,180,60,.7)!important}
+@media (prefers-reduced-motion:reduce){body.is-fever #feverRays,body.is-fever #feverAura i,body.is-fever #hud .score{animation:none}}

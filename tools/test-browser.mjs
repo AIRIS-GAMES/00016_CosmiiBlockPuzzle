@@ -160,10 +160,11 @@ const snap = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.p
   await sleep(320);
   const rec = await page.evaluate(() => ({
     open: !document.getElementById('overlayRecords').classList.contains('hidden'),
-    rows: document.querySelectorAll('#overlayRecords .row').length,
+    rows: ['recAllTime','recWeekly','recCombo','recArea','recLines','recPlays','recStars'].filter((id) => document.getElementById(id)).length,
+    friends: document.querySelectorAll('#recFriends .rec-friend').length,
     coins: document.getElementById('recCoins')?.textContent ?? null,
   }));
-  ok('記録パネルが開く（7項目）', rec.open && rec.rows === 7, JSON.stringify(rec));
+  ok('記録パネルが開く（7項目＋なかま6人）', rec.open && rec.rows === 7 && rec.friends === 6, JSON.stringify(rec));
   ok('記録にコイン残高が出る', rec.coins !== null && /^\d+$/.test(rec.coins), String(rec.coins));
   await snap(page, '00b-records');
   await page.click('#btnCloseRecords');
@@ -188,9 +189,9 @@ const snap = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.p
     await sleep(140);
   }
   ok('4ステップ構成', steps.length === 4 && steps[0].step === '1 / 4');
-  ok('文言1「白いマスへ置こう」', steps[0].title.includes('白いマスへ置こう'));
-  ok('文言2「縦か横がそろうと消える」', steps[1].title.includes('そろうと消える'));
-  ok('文言3「続けて消すと、雲が広がる」', steps[2].title.includes('雲が広がる'));
+  ok('文言1「ピースを白いマスへ」', steps[0].title.includes('白いマスへ'));
+  ok('文言2「縦か横をそろえて消そう」', steps[1].title.includes('そろえて消そう'));
+  ok('文言3「続けて消すと雲が広がる」', steps[2].title.includes('雲が広がる'));
   ok('文言4「なかまの能力」', steps[3].title.includes('なかまの能力'));
   ok('操作チュートリアルでお手本位置が光る',
     await page.evaluate(() => document.querySelectorAll('.target-hint').length) > 0);

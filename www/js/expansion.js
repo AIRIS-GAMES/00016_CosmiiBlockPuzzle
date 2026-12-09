@@ -229,4 +229,27 @@ export function pickExpansionCells(board, count, ctx) {
     }
     return picked;
 }
+/**
+ * 能力「ひろがれ」用：雲のふちから、ランダムに count マス選ぶ。
+ * 穴があかない・形がくずれない場所の中から選ぶのは、ふつうの拡張と同じ。
+ */
+export function pickRandomExpansionCells(board, count, rand = Math.random) {
+    const picked = [];
+    const active = new Set(board.activeCells);
+    for (let i = 0; i < count; i++) {
+        if (active.size >= MAX_ACTIVE_CELLS)
+            break;
+        let candidates = expansionCandidates(active).filter((k) => isValidCandidate(active, k));
+        if (candidates.length === 0)
+            candidates = expansionCandidates(active).filter((k) => !createsEnclosedHole(active, k));
+        if (candidates.length === 0)
+            break;
+        const k = candidates[Math.floor(rand() * candidates.length)];
+        if (k === undefined)
+            break;
+        picked.push(k);
+        active.add(k);
+    }
+    return picked;
+}
 //# sourceMappingURL=expansion.js.map

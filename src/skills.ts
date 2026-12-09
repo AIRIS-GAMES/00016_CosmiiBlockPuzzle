@@ -19,10 +19,14 @@ export const GAUGE_NEED_MAX = 40;
 /** 能力で消したマス1つぶんの得点 */
 export const SKILL_CELL_POINTS = 20;
 
-/** にょきにょき：広がるマス数 */
-export const SPROUT_CELLS = 3;
+/** ひろがれ（ジトメ）：広がるマス数（この中からランダムに1つ。1マスか2マス） */
+export const SPROUT_MIN = 1;
+export const SPROUT_MAX = 2;
 
-/** ほめほめ（ジトメ）：次に消した列の得点倍率 */
+/** ばくはつ（アカマル）：消す正方形の一辺 */
+export const BLAST_SIZE = 2;
+
+/** 前の版の「ほめほめ」の倍率（中断データの読み戻しのためだけに残す） */
 export const HEART_MULT = 3;
 
 export type SkillKind = 'aim' | 'instant';
@@ -41,11 +45,11 @@ export interface SkillDef {
 }
 
 export const SKILL_DEFS: Readonly<Record<ColorName, SkillDef>> = {
-  red: { name: 'ばくはつ', text: 'えらんだマスのまわり3×3を消す', badge: '3×3', kind: 'aim', rescue: true },
-  blue: { name: 'ほめほめ', text: `次に消した列の点が${HEART_MULT}倍`, badge: `×${HEART_MULT}`, kind: 'instant', rescue: false },
-  green: { name: 'にょきにょき', text: `雲がすぐ${SPROUT_CELLS}マス広がる`, badge: `+${SPROUT_CELLS}`, kind: 'instant', rescue: true },
+  red: { name: 'ばくはつ', text: 'えらんだ場所の2×2を消す', badge: '2×2', kind: 'aim', rescue: true },
+  blue: { name: 'ひろがれ', text: `雲がランダムに${SPROUT_MIN}〜${SPROUT_MAX}マス広がる`, badge: `+${SPROUT_MIN}〜${SPROUT_MAX}`, kind: 'instant', rescue: true },
+  green: { name: 'いれかえ', text: '手持ちのピース3つを、ランダムに入れかえる', badge: 'チェンジ', kind: 'instant', rescue: true },
   purpule: { name: 'へんしん', text: '手持ちのピースがぜんぶ1〜2マスになる', badge: 'ミニ', kind: 'instant', rescue: true },
-  pink: { name: 'ぽんっ', text: '1マスのピースを1こ出す', badge: '1マス', kind: 'instant', rescue: true },
+  pink: { name: 'ももいろ', text: '盤面のCosmiiを、ぜんぶピンクに変える', badge: 'ピンク', kind: 'instant', rescue: false },
 };
 
 export type Gauges = Record<ColorName, number>;
@@ -85,26 +89,33 @@ export function freshNeed(): Gauges {
   return { pink: GAUGE_MAX, blue: GAUGE_MAX, green: GAUGE_MAX, red: GAUGE_MAX, purpule: GAUGE_MAX };
 }
 
-/** ばくはつ：(row,col) のまわり3×3 にある、置かれたマス */
-export function blastCells(board: Board, row: number, col: number): CellKey[] {
+/**
+ * ばくはつの 2×2 の左上。えらんだマスを左上にし、盤のはしでは内側へずらす。
+ * 右か下が雲の外なら、反対がわへずらして、なるべく4マスとも雲の中に入るようにする。
+ */
+function blastOrigin(board: Board, row: number, col: number): { r0: number; c0: number } {
+  let r0 = Math.min(row, GRID_H - BLAST_SIZE);
+  let c0 = Math.min(col, GRID_W - BLAST_SIZE);
+  if (!board.activeCells.has(row * GRID_W + col + 1) && col > 0) c0 = Math.min(c0, col - 1);
+  if (!board.activeCells.has((row + 1) * GRID_W + col) && row > 0) r0 = Math.min(r0, row - 1);
+  return { r0: Math.max(0, r0), c0: Math.max(0, c0) };
+}
+
+function blastSquare(board: Board, row: number, col: number): CellKey[] {
+  const { r0, c0 } = blastOrigin(board, row, col);
   const out: CellKey[] = [];
-  for (let r = row - 1; r <= row + 1; r++) {
-    for (let c = col - 1; c <= col + 1; c++) {
-      if (r < 0 || r >= GRID_H || c < 0 || c >= GRID_W) continue;
-      const k = r * GRID_W + c;
-      if (board.occupiedCells.has(k)) out.push(k);
-    }
+  for (let r = r0; r < r0 + BLAST_SIZE; r++) {
+    for (let c = c0; c < c0 + BLAST_SIZE; c++) out.push(r * GRID_W + c);
   }
   return out;
 }
 
+/** ばくはつ：えらんだ場所の 2×2 にある、置かれたマス */
+export function blastCells(board: Board, row: number, col: number): CellKey[] {
+  return blastSquare(board, row, col).filter((k) => board.occupiedCells.has(k));
+}
+
 /** ねらう場所として表示するマス（空いているマスも含めて範囲を見せる） */
 export function aimArea(board: Board, _color: ColorName, row: number, col: number): CellKey[] {
-  const out: CellKey[] = [];
-  for (const k of board.activeCells) {
-    const r = Math.floor(k / GRID_W);
-    const c = k % GRID_W;
-    if (Math.abs(r - row) <= 1 && Math.abs(c - col) <= 1) out.push(k);
-  }
-  return out;
+  return blastSquare(board, row, col).filter((k) => board.activeCells.has(k));
 }

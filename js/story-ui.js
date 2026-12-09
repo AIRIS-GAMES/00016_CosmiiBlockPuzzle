@@ -80,6 +80,8 @@ export class StoryUI {
             must('overlayStageFail').classList.add('hidden');
             this.host.continueStage();
         });
+        must('btnTalkList').addEventListener('click', () => this.openTalkList());
+        must('btnTalkListClose').addEventListener('click', () => must('overlayTalkList').classList.add('hidden'));
         must('btnChapterPrev').addEventListener('click', () => this.switchChapter(-1));
         must('btnChapterNext').addEventListener('click', () => this.switchChapter(1));
     }
@@ -105,7 +107,48 @@ export class StoryUI {
             void this.playTalk(ch.intro).then(() => markSeen(`${ch.id}-intro`));
         }
     }
+    /** いま開いている編の、もう見たおはなしの一覧。押すともう一度流れる */
+    openTalkList() {
+        const ch = CHAPTERS[this.chapterIndex];
+        if (!ch)
+            return;
+        const p = loadStory();
+        must('talkListChapter').textContent = ch.title;
+        const list = must('talkList');
+        list.textContent = '';
+        const cleared = (id) => !!id && (p.stars[id] ?? 0) > 0;
+        const last = ch.stages[ch.stages.length - 1];
+        // 見た記録がなくても、そのステージをクリアしていれば見たことにする
+        const items = [];
+        if (ch.intro.length > 0)
+            items.push({ key: `${ch.id}-intro`, label: 'はじまり', lines: ch.intro, done: ch.stages.some((st) => cleared(st.id)) });
+        for (const st of ch.stages) {
+            if (st.talk && st.talk.length > 0)
+                items.push({ key: `${st.id}-talk`, label: `ステージ${st.no}のおはなし`, lines: st.talk, done: cleared(st.id) });
+        }
+        if (ch.outro.length > 0)
+            items.push({ key: `${ch.id}-outro`, label: `${friendName(ch.friend)}が なかまに`, lines: ch.outro, done: cleared(last?.id) });
+        for (const it of items) {
+            const seen = it.done || p.seen.includes(it.key);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `talk-list-item${seen ? '' : ' is-locked'}`;
+            const label = document.createElement('b');
+            label.textContent = seen ? it.label : '？？？';
+            const sub = document.createElement('span');
+            sub.textContent = seen ? (it.lines[0]?.text ?? '') : 'まだ見ていないおはなし';
+            btn.append(label, sub);
+            btn.disabled = !seen;
+            btn.addEventListener('click', () => {
+                must('overlayTalkList').classList.add('hidden');
+                void this.playTalk(it.lines).then(() => must('overlayTalkList').classList.remove('hidden'));
+            });
+            list.appendChild(btn);
+        }
+        must('overlayTalkList').classList.remove('hidden');
+    }
     close() {
+        delete document.body.dataset['mapskin'];
         this.root.classList.add('hidden');
         document.body.classList.remove('is-story');
     }
@@ -125,6 +168,11 @@ export class StoryUI {
         for (const c of CHAPTERS)
             this.root.classList.remove(c.theme);
         this.root.classList.add(ch.theme);
+        // マップと、マップの上に出るパネル用のスキン
+        if (ch.skin)
+            document.body.dataset['mapskin'] = ch.skin;
+        else
+            delete document.body.dataset['mapskin'];
         must('storyTitle').textContent = ch.title;
         const max = ch.stages.length * 3;
         must('storyStars').textContent = ch.soon ? '' : `★ ${chapterStars(p, ch)} / ${max}`;

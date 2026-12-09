@@ -67,6 +67,10 @@ export function normalizeColor(color: string): ColorName | null {
 /** そろったとき / 置けないとき・ゲームオーバー の差し替え画像 */
 export const IMG_RAINBOW = 'rainbow';
 export const IMG_GRAY = 'gray';
+/** おじゃまの「ねぼすけ」 */
+export const IMG_JAMA = 'jama';
+/** イベント「くろい雲」 */
+export const IMG_KURO = 'kuro';
 
 export const ASSET_DIR = 'Asset/opt/';
 
@@ -125,13 +129,12 @@ export function lineBaseScore(lineCount: number): number {
 
 /**
  * コンボ数に応じた拡張マス数。
- * 1コンボ→0 / 2→1 / 3→2 / 4以上→3
+ * 1コンボ→0 / 2・3→1 / 4以上→2（一度に3マス以上は広げない）
  */
 export function expansionCountFor(combo: number): number {
   if (combo <= 1) return 0;
-  if (combo === 2) return 1;
-  if (combo === 3) return 2;
-  return 3;
+  if (combo <= 3) return 1;
+  return 2;
 }
 
 /* ---------------- 演出タイミング(ms) ---------------- */

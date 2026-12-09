@@ -13,8 +13,9 @@ import { ranking } from './ranking.js';
 import { HomeMenu } from './home-menu.js';
 import { Shop } from './shop.js';
 import { loadDailyBest } from './daily.js';
-import { CHAPTERS, loadStory } from './story.js';
+import { CHAPTERS, friendName, loadStory } from './story.js';
 import { HowTo } from './howto.js';
+import { LoginBonus } from './login.js';
 
 /** ロゴ：大きなぷっくり文字（Cosmii）と、雲の上の「ブロックパズル」 */
 const LOGO_WORD = 'Cosmii';
@@ -203,13 +204,40 @@ export class Title {
     must('titleWeekly').textContent = String(loadWeeklyBest());
     must('titleAllTime').textContent = String(loadAllTimeBest());
 
-    must('recWeekly').textContent = String(loadWeeklyBest());
-    must('recAllTime').textContent = String(loadAllTimeBest());
+    must('recWeekly').textContent = loadWeeklyBest().toLocaleString('ja-JP');
+    must('recAllTime').textContent = loadAllTimeBest().toLocaleString('ja-JP');
+    must('recLines').textContent = stats.totalLines.toLocaleString('ja-JP');
     must('recCombo').textContent = String(stats.maxCombo);
     must('recArea').textContent = String(stats.maxArea);
     must('recPlays').textContent = String(stats.plays);
     must('recCoins').textContent = String(loadCoins());
-    must('recLines').textContent = String(stats.totalLines);
+    // ストーリー：★と、見つけたなかまの顔（まだの子はシルエット）
+    {
+      const prog = loadStory();
+      const got = Object.values(prog.stars).reduce((n, v) => n + (v ?? 0), 0);
+      must('recStars').textContent = String(got);
+      must('recStarsMax').textContent = String(CHAPTERS.reduce((n, c) => n + c.stages.length * 3, 0));
+      const row = must('recFriends');
+      row.textContent = '';
+      const add = (src: string, name: string, found: boolean): void => {
+        const f = document.createElement('span');
+        f.className = `rec-friend${found ? ' is-found' : ''}`;
+        const im = document.createElement('img');
+        im.src = src;
+        im.alt = '';
+        im.draggable = false;
+        const n = document.createElement('small');
+        n.textContent = found ? name : '？？？';
+        f.append(im, n);
+        row.appendChild(f);
+      };
+      add('Asset/opt/chara-green.png', friendName('green'), true);
+      for (const ch of CHAPTERS) {
+        const last = ch.stages[ch.stages.length - 1];
+        const found = !!last && (prog.stars[last.id] ?? 0) > 0;
+        add(`Asset/opt/chara-${ch.friend}.png`, friendName(ch.friend), found);
+      }
+    }
 
     // 中断データがあれば ▶ は「つづきから」になり、「はじめから」が出る
     const saved = hasSavedRun();
@@ -298,6 +326,10 @@ export class Title {
     savePlayerName(value);
     must('overlayName').classList.add('hidden');
     this.host.onPlayerNameChanged();
+    if (this.visible && !navigator.webdriver) {
+      this.login ??= new LoginBonus(() => this.refresh());
+      this.login.showIfNeeded();
+    }
   }
 
   /** 初回だけ名前入力を出す */
@@ -310,10 +342,17 @@ export class Title {
     // モバイルでいきなりキーボードが出ると驚くので、focus はユーザー操作に任せる
   }
 
+  private login: LoginBonus | null = null;
+
   show(): void {
     this.refresh();
     this.refreshRank();
     this.askNameIfFirstTime();
+    // 名前を決めたあと、その日はじめてならログインボーナス（自動テストでは出さない）
+    if (hasPlayerName() && !navigator.webdriver) {
+      this.login ??= new LoginBonus(() => this.refresh());
+      this.login.showIfNeeded();
+    }
     this.visible = true;
     this.root.classList.remove('hidden');
     document.body.classList.add('is-title');

@@ -2389,3 +2389,304 @@ body.is-aiming .skill-bar .skill-btn:not(.is-aiming){opacity:.45}
 .tutorial-illust .ht-illust{height:170px}
 .tutorial-illust .ht-k-skills{height:auto}
 @media (prefers-reduced-motion:reduce){.ht-illust *{animation:none!important}}
+
+/* ==========================================================
+   きろく：自己ベストを大きく、ほかの数字はキャラ色のタイル、ストーリーのなかま
+   ========================================================== */
+.rec-panel{width:min(92%,400px);padding-bottom:16px}
+.rec-hero{
+  position:relative;display:flex;align-items:flex-end;gap:10px;margin:4px 0 12px;padding:14px 16px 12px 86px;
+  border-radius:20px;background:linear-gradient(160deg,#ffe9a8,#ffc96b);border:3px solid var(--toy-ink);
+  box-shadow:0 4px 0 var(--toy-ink);overflow:hidden;color:var(--toy-ink);
+}
+.rec-hero-chara{position:absolute;left:4px;bottom:-14px;width:80px;height:80px;object-fit:contain;rotate:-8deg}
+.rec-hero-main{flex:1;display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.rec-cap{font-size:11px;font-weight:900;letter-spacing:.1em;color:#fff;background:#ff7aa8;border:2px solid var(--toy-ink);
+  padding:1px 9px;border-radius:999px}
+.rec-hero-main b{font-size:clamp(34px,10vw,44px);line-height:1.05;font-weight:900;font-variant-numeric:tabular-nums;
+  color:var(--toy-ink);-webkit-text-stroke:0;margin-top:4px}
+.rec-hero-week{display:flex;flex-direction:column;align-items:flex-end;padding-bottom:4px}
+.rec-hero-week span{font-size:11px;font-weight:900;color:#8a5a20}
+.rec-hero-week b{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
+.rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.rec-tile{
+  --c:#ff7aa8;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  padding:9px 12px 8px;border-radius:16px;overflow:hidden;
+  background:color-mix(in srgb,var(--c) 14%,#fff);border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+}
+.rec-tile img{position:absolute;right:-8px;bottom:-10px;width:50px;height:50px;object-fit:contain;opacity:.95}
+.rec-tile span{position:relative;font-size:11px;font-weight:900;color:color-mix(in srgb,var(--c) 70%,#3a1c0c)}
+.rec-tile b{position:relative;font-size:26px;line-height:1.1;font-weight:900;color:var(--toy-ink);font-variant-numeric:tabular-nums}
+.rec-tile b i{font-style:normal}
+.rec-tile b small{font-size:12px;margin-left:2px}
+.rec-red{--c:#f0483e}.rec-green{--c:#6cc23a}.rec-purpule{--c:#a35ce6}.rec-pink{--c:#f0679f}
+.rec-story{padding:10px 12px;border-radius:16px;background:#fffdf3;border:3px solid var(--toy-ink);margin-bottom:10px}
+.rec-story-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;color:var(--toy-ink)}
+.rec-story-head b{font-size:14px;font-weight:900}
+.rec-stars{font-size:13px;font-weight:900;color:#e0a100}
+.rec-stars i{font-style:normal;color:var(--toy-ink);font-size:16px}
+.rec-friends{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.rec-friend{display:flex;flex-direction:column;align-items:center;gap:2px}
+.rec-friend img{width:100%;max-width:46px;aspect-ratio:1;object-fit:contain;filter:brightness(0) opacity(.18)}
+.rec-friend.is-found img{filter:none}
+.rec-friend small{font-size:9px;font-weight:800;color:#8a6a55;white-space:nowrap}
+.rec-foot{display:flex;justify-content:center;margin-bottom:10px}
+.rec-coin{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:900;color:#8a6a55}
+.rec-coin b{font-size:16px;color:var(--toy-ink)}
+.rec-panel b,.rec-panel .rec-cap,.rec-tile span,.rec-hero-week span{white-space:nowrap;word-break:normal}
+.rec-hero-main{align-items:flex-start!important;text-align:left}
+.rec-hero{display:block;padding:12px 14px 12px 96px;text-align:left}
+.rec-hero-main{display:flex;flex-direction:column}
+.rec-hero-main b{font-size:clamp(32px,9vw,40px)}
+.rec-hero-week{display:inline-flex;flex-direction:row;align-items:baseline;gap:6px;margin-top:4px;padding:2px 10px;
+  border-radius:999px;background:rgba(255,255,255,.65)}
+.rec-hero-week b{font-size:15px}
+.rec-hero-chara{left:6px;bottom:-10px;width:86px;height:86px}
+
+/* 「あそぶ」：黄色の上で文字が濁って見えにくかったので、こいオレンジに白い文字（ストーリーと同じ書き方） */
+.title-actions .play-btn{
+  background:linear-gradient(180deg,#ffc23a 0%,#ff9a1f 55%,#ff7f11 100%)!important;
+  box-shadow:inset 0 -6px 0 rgba(190,70,0,.35),0 7px 0 var(--toy-ink)!important;
+}
+.title-actions .play-btn::before{background:rgba(255,255,255,.28);height:26%;top:5px}
+.title-actions .play-btn .play-main{
+  color:#fff!important;-webkit-text-stroke:0!important;
+  text-shadow:0 3px 0 rgba(150,55,0,.55)!important;letter-spacing:.06em;
+}
+.title-actions .play-btn:active{box-shadow:inset 0 -6px 0 rgba(190,70,0,.35),0 2px 0 var(--toy-ink)!important}
+
+/* マップ右上の下：「おはなし」（見たおはなしをもう一度） */
+.story-talks-btn{
+  position:absolute;right:10px;top:calc(env(safe-area-inset-top,0px) + 74px);z-index:6;
+  display:inline-flex;align-items:center;gap:4px;padding:4px 12px 4px 6px;border-radius:999px;cursor:pointer;
+  background:#fffdf3;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+  font:inherit;font-size:13px;font-weight:900;color:var(--toy-ink);
+}
+.story-talks-btn img{width:28px;height:28px;margin:-4px 0}
+.story-talks-btn:active{transform:translateY(3px);box-shadow:0 0 0 var(--toy-ink)}
+.talk-list-panel{width:min(92%,400px)}
+.talk-list-chapter{text-align:center;font-size:13px;font-weight:900;color:#8a6a55;margin:2px 0 10px}
+.talk-list{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;margin-bottom:12px;padding:2px}
+.talk-list-item{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 14px;cursor:pointer;
+  border-radius:16px;background:#fff;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);font:inherit;color:var(--toy-ink);
+}
+.talk-list-item b{font-size:15px;font-weight:900;white-space:nowrap}
+.talk-list-item span{font-size:12px;font-weight:700;color:#8a6a55;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.talk-list-item.is-locked{background:#f3ece1;box-shadow:none;border-style:dashed;cursor:default;opacity:.75}
+.talk-list-item:not(.is-locked):active{transform:translateY(3px);box-shadow:0 0 0 var(--toy-ink)}
+
+/* AIRIS GAMES の公式ロゴ（はじめの画面） */
+.studio-logo-img{width:min(82vw,440px);height:auto;animation:studioLogoIn .7s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes studioLogoIn{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:none}}
+
+/* ==========================================================
+   きょうのミッション（作り直し）
+   左にキャラ、まん中に名前と進み、右にごほうび。受けとったら CLEAR のはんこ
+   ========================================================== */
+.mission-list{display:flex;flex-direction:column;gap:10px}
+.mission-card{
+  position:relative;display:grid!important;grid-template-columns:52px 1fr auto;align-items:center;gap:10px;
+  padding:10px 12px!important;border-radius:18px!important;overflow:hidden;
+  background:#fff!important;border:3px solid var(--toy-ink)!important;box-shadow:0 4px 0 var(--toy-ink)!important;
+}
+.mission-face{width:52px;height:52px;object-fit:contain;border-radius:14px;background:#fff4dc;padding:3px}
+.mission-main{min-width:0}
+.mission-title{font-size:14px!important;font-weight:900;color:var(--toy-ink);margin:0 0 6px!important;text-align:left}
+.mission-bar{position:relative;height:16px!important;border-radius:999px!important;background:#f1e6d3!important;overflow:hidden;margin:0!important}
+.mission-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffcf3a,#ff9a1f)!important}
+.mission-count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:900;color:var(--toy-ink);letter-spacing:.04em}
+.mission-side{display:flex;align-items:center}
+.mission-reward{display:inline-flex;align-items:center;gap:3px;font-size:14px;font-weight:900;color:#b07a00;white-space:nowrap}
+.mission-btn{border:0}
+.mission-btn.is-ready{
+  display:inline-flex;flex-direction:column;align-items:center;gap:0;padding:5px 12px;border-radius:14px;cursor:pointer;
+  background:linear-gradient(180deg,#ffd84a,#ffae1f)!important;color:var(--toy-ink)!important;
+  border:3px solid var(--toy-ink)!important;box-shadow:0 3px 0 var(--toy-ink)!important;font:inherit;font-size:12px;font-weight:900;
+  animation:missionReady 1.6s ease-in-out infinite;
+}
+.mission-btn.is-ready .mission-reward{color:var(--toy-ink);font-size:13px}
+@keyframes missionReady{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.mission-card.is-done:not(.is-claimed){background:#fff8d6!important}
+.mission-card.is-claimed{background:#f6f1e8!important}
+.mission-card.is-claimed .mission-face,.mission-card.is-claimed .mission-main,.mission-card.is-claimed .mission-side{opacity:.45}
+.mission-stamp{
+  position:absolute;right:16px;top:50%;translate:0 -50%;rotate:-12deg;z-index:2;
+  padding:2px 12px;border:3px solid #ff5a7a;border-radius:10px;color:#ff5a7a;
+  font-family:var(--skin-display,inherit);font-style:italic;font-size:20px;font-weight:900;letter-spacing:.08em;background:rgba(255,255,255,.7);
+}
+/* 3つ全部のボーナス */
+.mission-bonus{
+  display:grid!important;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;margin-top:12px!important;
+  padding:10px 12px!important;border-radius:18px!important;border:3px dashed #e8b84a!important;background:#fffaf0!important;
+}
+.mission-bonus.is-ready{border-style:solid!important;border-color:var(--toy-ink)!important;background:#fff3c4!important;box-shadow:0 4px 0 var(--toy-ink)}
+.mission-bonus.is-claimed{opacity:.55}
+.mission-chest{width:44px;height:44px;object-fit:contain}
+.mission-bonus-head{display:flex;flex-direction:column;gap:5px;text-align:left}
+.mission-bonus-head b{font-size:13px;font-weight:900;color:var(--toy-ink);white-space:nowrap}
+.mission-dots{display:flex;gap:6px}
+.mission-dots i{width:16px;height:16px;border-radius:50%;background:#efe3cf;box-shadow:inset 0 2px 0 rgba(58,28,12,.12)}
+.mission-dots i.on{background:#ffcf3a;box-shadow:0 0 0 2px var(--toy-ink)}
+
+/* ---- あそびかた：見出し → 動く絵 → キャラのふきだし ---- */
+.howto-page{min-height:0!important}
+.howto-slide{gap:10px}
+.howto-title{margin:0;font-size:20px}
+.ht-illust{height:200px}
+.howto-say{
+  display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;
+}
+.howto-say img{flex:0 0 46px;width:46px;height:46px;object-fit:contain;margin-top:2px}
+.howto-say .howto-body{
+  position:relative;flex:1;padding:9px 12px;border-radius:16px;background:#fff;border:3px solid var(--toy-ink);
+  font-size:13px;line-height:1.6;color:var(--toy-ink);min-height:4.8em;
+}
+.howto-say .howto-body::before{
+  content:"";position:absolute;left:-11px;top:14px;border:7px solid transparent;border-right:9px solid var(--toy-ink);border-left:0;
+}
+.howto-say .howto-body::after{
+  content:"";position:absolute;left:-6px;top:16px;border:5px solid transparent;border-right:7px solid #fff;border-left:0;
+}
+.howto-dots{margin:6px 0 10px}
+/* おじゃまの3つ */
+.ht-k-jama{background:linear-gradient(180deg,#3a2d5c,#5a4690)!important}
+.ht-jama{display:flex;gap:10px;justify-content:center;padding:0 8px}
+.ht-jama-card{display:flex;flex-direction:column;align-items:center;gap:3px;width:90px;padding:8px 4px;border-radius:14px;
+  background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35)}
+.ht-jama-card img{width:54px;height:54px;object-fit:contain}
+.ht-jama-card b{font-size:13px;font-weight:900;color:#ffd64a;white-space:nowrap}
+.ht-jama-card small{font-size:10px;font-weight:800;color:#fff;white-space:nowrap}
+.ht-jama-card.is-thief img{filter:brightness(.12) drop-shadow(0 0 6px #ffd64a)}
+.ht-jama-card img{animation:htBob 1.6s ease-in-out infinite alternate}
+.ht-jama-card:nth-child(2) img{animation-delay:.3s}.ht-jama-card:nth-child(3) img{animation-delay:.6s}
+/* ミッションのボタン文字はフチなし */
+.mission-btn.is-ready,.mission-btn.is-ready *{-webkit-text-stroke:0!important;text-shadow:none!important}
+.ht-jama{gap:6px;padding:0 6px}
+.ht-jama-card{width:76px;padding:6px 2px}
+.ht-jama-card img{width:46px;height:46px}
+.ht-jama-card b{font-size:12px}
+/* ページごとに高さが変わってパネルが上下に動かないよう、高さをそろえる */
+.howto-page{height:min(500px,60vh)!important;overflow-y:auto;align-items:flex-start!important}
+.howto-slide .ht-k-skills{padding:6px!important}
+.howto-slide .ht-skill{padding:2px 6px}
+.howto-slide .ht-skill img{width:30px;height:30px}
+.howto-title{font-size:18px;white-space:nowrap}
+.howto-slide .ht-skill span{font-size:11px;line-height:1.3}
+/* 説明は短く：ふきだしを小さく、絵を大きく */
+.howto-say .howto-body{min-height:0;font-size:14px;padding:8px 12px}
+.ht-illust{height:230px}
+.howto-page{height:auto!important;min-height:0!important;overflow:visible}
+
+/* Cosmo Coin（公式のコインの絵） */
+.coin{
+  background:url("../Asset/opt/cosmo-coin.png") center/contain no-repeat!important;
+  box-shadow:none!important;border-radius:0!important;width:1.15em!important;height:1.15em!important;vertical-align:-.2em!important;
+}
+
+/* ==========================================================
+   ログインボーナス：7日ぶんのカード。7日目は大きく
+   ========================================================== */
+.login-panel{width:min(94%,410px)}
+.login-lead{margin:2px 0 10px;text-align:center;font-size:13px;font-weight:900;color:#c0577b}
+.login-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}
+.login-day{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;overflow:hidden;
+  background:#fff;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+}
+.login-day.is-big{grid-column:span 2;background:linear-gradient(160deg,#fff3c4,#ffd36b)}
+.login-label{font-size:10px;font-weight:900;color:#fff;background:#7fcfc0;border-radius:999px;padding:0 8px;white-space:nowrap}
+.login-day.is-big .login-label{background:#ff7aa8}
+.login-day img{width:40px;height:40px;object-fit:contain}
+.login-day.is-big img{width:56px;height:56px}
+.login-reward{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:900;color:#b07a00;white-space:nowrap}
+.login-day.is-big .login-reward{font-size:16px;color:var(--toy-ink)}
+.login-day.is-today{background:#fff8d6;box-shadow:0 0 0 3px #ffcf3a,0 3px 0 var(--toy-ink);animation:loginToday 1.4s ease-in-out infinite}
+.login-day.is-big.is-today{background:linear-gradient(160deg,#fff3c4,#ffc23a)}
+@keyframes loginToday{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.login-day.is-done img,.login-day.is-done .login-reward{opacity:.35}
+.login-day.is-done.is-today{animation:none}
+.login-stamp{position:absolute;left:50%;top:50%;translate:-50% -50%;rotate:-14deg;
+  padding:1px 8px;border:3px solid #ff5a7a;border-radius:8px;color:#ff5a7a;background:rgba(255,255,255,.75);
+  font-family:var(--skin-display,inherit);font-style:italic;font-weight:900;font-size:16px;letter-spacing:.06em}
+.login-day.is-pop{animation:loginPop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes loginPop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.login-claim{display:flex;align-items:center;justify-content:center;gap:4px}
+.login-claim:disabled{opacity:.6}
+.login-close{margin-top:8px!important;background:#fff!important;font-size:14px!important;padding:8px!important}
+.login-stamp{white-space:nowrap;word-break:keep-all;font-size:13px;padding:0 6px}
+
+/* ==========================================================
+   おしまい（結果）：点数を大きく、顔とリボン、小さな記録3つ
+   ========================================================== */
+.over-panel{width:min(92%,390px)}
+.over-hero{
+  position:relative;display:flex;align-items:center;gap:12px;margin:6px 0 10px;padding:14px 14px 12px;border-radius:20px;
+  background:linear-gradient(160deg,#ffffff,#fff1d6);border:3px solid var(--toy-ink);box-shadow:0 4px 0 var(--toy-ink);
+}
+.over-face{width:76px;height:76px;object-fit:contain;flex:0 0 auto;animation:overFace .6s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes overFace{from{transform:scale(.5) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+.over-score{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.over-cap{font-size:11px;font-weight:900;letter-spacing:.16em;color:#fff;background:#ff7aa8;border:2px solid var(--toy-ink);border-radius:999px;padding:0 10px}
+.over-score > b{font-size:clamp(38px,11vw,52px);line-height:1.05;font-weight:900;color:var(--toy-ink);font-variant-numeric:tabular-nums;
+  -webkit-text-stroke:0;margin-top:2px;animation:overScore .5s .15s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes overScore{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.over-best{font-size:12px;font-weight:900;color:#8a6a55;white-space:nowrap}
+.over-best i{font-style:normal;color:var(--toy-ink)}
+.over-ribbon{
+  display:none;position:absolute;right:-8px;top:-12px;rotate:8deg;padding:3px 12px;border-radius:8px;
+  background:linear-gradient(90deg,#ff4f8b,#ffb524);color:#fff;border:3px solid var(--toy-ink);box-shadow:0 3px 0 var(--toy-ink);
+  font-family:var(--skin-display,inherit);font-style:italic;font-size:15px;font-weight:900;letter-spacing:.04em;
+  animation:overRibbon .6s .3s cubic-bezier(.2,1.6,.4,1) both;
+}
+@keyframes overRibbon{from{transform:scale(0)}to{transform:none}}
+.over-hero.is-best{background:linear-gradient(160deg,#fff7c9,#ffd26b);box-shadow:0 0 0 3px #ffcf3a,0 4px 0 3px var(--toy-ink)}
+.over-hero.is-best .over-ribbon{display:block}
+.over-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
+.over-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:14px;background:#fff;border:3px solid var(--toy-ink)}
+.over-stat span{font-size:10px;font-weight:900;color:#8a6a55;white-space:nowrap}
+.over-stat b{font-size:18px;font-weight:900;color:var(--toy-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.over-stat b small{font-size:10px;margin-left:1px}
+.over-stat b i{font-style:normal}
+.over-stat #finalRank{font-size:14px}
+.over-coins{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px;font-size:13px;font-weight:900;color:#b07a00}
+.over-coins b{font-size:18px;color:var(--toy-ink)}
+.over-panel #btnToTitle{background:transparent!important;box-shadow:none!important;border:0!important;text-decoration:underline;font-size:14px!important;padding:6px!important}
+.over-score > b{white-space:nowrap;word-break:keep-all;font-size:clamp(34px,10vw,46px)}
+
+/* ==========================================================
+   設定：音とふるえは大きなタイル、名前はカード、下に操作ボタン
+   ========================================================== */
+.settings-toggles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+.toggle.set-tile{
+  display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:0!important;
+  padding:12px 8px!important;border-radius:18px!important;cursor:pointer;
+  background:#fff!important;border:3px solid var(--toy-ink)!important;box-shadow:0 4px 0 var(--toy-ink)!important;
+}
+.toggle.set-tile > span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px;font-weight:900;color:var(--toy-ink)}
+.toggle.set-tile .toggle-icon{width:34px;height:34px;margin:0!important}
+.toggle.set-tile:has(input:checked){background:#e6fbf4!important}
+.toggle.set-tile:has(input:not(:checked)){background:#f1ece4!important}
+.toggle.set-tile:has(input:not(:checked)) > span{opacity:.55}
+.toggle.set-tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--toy-ink)!important}
+.set-name{display:flex!important;flex-direction:column;align-items:stretch!important;gap:6px;padding:10px 12px!important;margin:0 0 10px!important;
+  border-radius:16px!important;background:#fff!important;border:3px solid var(--toy-ink)!important}
+.set-name span{font-size:12px;font-weight:900;color:#8a6a55;text-align:left}
+.set-name input{width:100%!important;text-align:left!important;font-size:16px!important;font-weight:900;padding:8px 10px!important;
+  border-radius:10px!important;border:2px solid #e8dcc8!important;background:#fffaf0!important;color:var(--toy-ink)}
+.settings-actions{display:grid;grid-template-columns:3fr 2fr;gap:8px;margin-bottom:8px}
+.settings-actions .btn{margin:0!important;font-size:14px!important;padding:10px 6px!important;white-space:nowrap}
+
+/* ==========================================================
+   文字の改行をへらす
+   ・数字や英字は途中で折り返さない（anywhere をやめる）
+   ・ボタン・見出し・数字・ラベル・チップ・お知らせは1行のまま
+   ========================================================== */
+.jp-wrap,.jp-wrap *{overflow-wrap:normal!important}
+b,strong,button,.btn,.panel-title,.toast,
+[class*="-label"],[class*="-count"],[class*="-tag"],[class*="-chip"],[class*="-badge"],[class*="-reward"],[class*="-stamp"],
+.score,.hud-best,.stage-goal,.stage-moves,.howto-title,.mission-title,.over-best,.login-lead{
+  white-space:nowrap;word-break:keep-all;
+}
+.howto-say .howto-body{white-space:nowrap}

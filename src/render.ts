@@ -9,6 +9,8 @@ import {
   MIN_CELL_PX,
   MAX_CELL_PX,
   IMG_GRAY,
+  IMG_JAMA,
+  IMG_KURO,
   IMG_RAINBOW,
   imgSrc,
   TIMING,
@@ -196,6 +198,13 @@ export class Renderer {
 
   /* ---------------- 猫タイル ---------------- */
 
+  /** マスに出す絵の名前（ねぼすけ・くろい雲はそれ専用の絵） */
+  private tileName(k: CellKey, color: string): string {
+    if (this.board.blockers.has(k)) return IMG_JAMA;
+    if (this.board.darkCells.has(k)) return IMG_KURO;
+    return color;
+  }
+
   private makeTile(k: CellKey, name: string): HTMLImageElement {
     const img = document.createElement('img');
     img.className = 'tile';
@@ -213,14 +222,16 @@ export class Renderer {
     for (const [k, color] of this.board.occupiedCells) {
       let img = this.tileEls.get(k);
       if (!img) {
-        img = this.makeTile(k, color);
+        img = this.makeTile(k, this.tileName(k, color));
+        if (this.board.blockers.has(k)) img.classList.add('tile-jama');
+        if (this.board.darkCells.has(k)) img.classList.add('tile-kuro');
         this.tileEls.set(k, img);
         if (dropAnimation.has(k)) {
           img.classList.add('tile-drop');
           window.setTimeout(() => img?.classList.remove('tile-drop'), 260);
         }
       } else {
-        const want = imgSrc(color);
+        const want = imgSrc(this.tileName(k, color));
         if (!img.src.endsWith(want)) img.src = want;
       }
     }

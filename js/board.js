@@ -10,14 +10,28 @@ export class Board {
         this.activeCells = new Set();
         /** 猫タイルが置かれているセル -> 色 */
         this.occupiedCells = new Map();
+        /**
+         * おじゃまの「ねぼすけ」がいるマス（エンドレスで、広がったマスにときどき出る）。
+         * occupiedCells にも入っていて、ピースは置けない。列がそろうと起きて消える。
+         * 色はダミーなので、ゲージ・キャラそろい・色の目標には数えない。
+         */
+        this.blockers = new Set();
+        /** イベント「くろい雲」でふさがれたマス（これも occupiedCells に入っている。色はダミー） */
+        this.darkCells = new Set();
         /** 拡張予定セル（アニメーション中のみ入る） */
         this.pendingExpansionCells = new Set();
+    }
+    /** ねぼすけ・くろい雲など、Cosmii ではないマス（ゲージ・そろい・色の目標に数えない） */
+    isObstacle(k) {
+        return this.blockers.has(k) || this.darkCells.has(k);
     }
     /* ---------------- 初期化 ---------------- */
     /** 用意された安全な形状から抽選して初期化する */
     reset(pattern) {
         this.activeCells.clear();
         this.occupiedCells.clear();
+        this.blockers.clear();
+        this.darkCells.clear();
         this.pendingExpansionCells.clear();
         const shape = pattern ?? pickRandom(INITIAL_SHAPES);
         shape.forEach((line, r) => {
@@ -102,8 +116,11 @@ export class Board {
         return cells;
     }
     clearCells(cells) {
-        for (const k of cells)
+        for (const k of cells) {
             this.occupiedCells.delete(k);
+            this.blockers.delete(k);
+            this.darkCells.delete(k);
+        }
     }
     addCell(k) {
         if (this.activeCells.size >= MAX_ACTIVE_CELLS)

@@ -39,7 +39,7 @@ export function uniformColor(board: Board, cells: readonly CellKey[]): ColorName
   let color: ColorName | null = null;
   for (const k of cells) {
     const c = board.occupiedCells.get(k);
-    if (!c) return null;
+    if (!c || board.isObstacle(k)) return null;
     if (color === null) color = c;
     else if (color !== c) return null;
   }

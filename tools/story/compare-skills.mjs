@@ -57,7 +57,7 @@ const play=(id,useSkills)=>p.evaluate(async(id,useSkills)=>{
   }
   for(let t=0;t<300&&!document.querySelector('#overlayStageClear:not(.hidden),#overlayStageFail:not(.hidden)');t++) await sl(20);
   const cleared=!document.getElementById('overlayStageClear').classList.contains('hidden');
-  const res={cleared,left:g.stage?.movesLeft??0,moves:g.testStageDef(id).moves,score:g.score,uses};
+  const res={cleared,prog:(goal.type==='area'?g.board.activeCells.size:g.stage?.progress??0),left:g.stage?.movesLeft??0,moves:g.testStageDef(id).moves,score:g.score,uses};
   for(const o of ['overlayStageClear','overlayStageFail','overlayTalk']) document.getElementById(o).classList.add('hidden');
   return res;
 },id,useSkills);
@@ -67,7 +67,7 @@ if(process.argv[2]==='endless'){
     const idle=async()=>{for(let t=0;t<400&&g.locked&&!g.pinch&&!g.over;t++) await sl(10);};
     document.getElementById('overlayGameOver').classList.add('hidden');
     g.onNewGame(); await sl(80); g.revivedThisRun=true; let uses=0, turns=0;
-    for(let guard=0;guard<400;guard++){
+    for(let guard=0;guard<(window.__maxT||400);guard++){
       await idle(); if(g.over) break;
       if(useSkills){ for(const c of ['green','pink','red','blue','purpule']){ if(g.gauges[c]<g.gaugeNeed[c]) continue;
         if(c==='purpule'&&!g.pinch) continue; if(c==='pink'&&(g.heartPending||g.pinch)) continue;
@@ -88,17 +88,18 @@ if(process.argv[2]==='endless'){
       if(!best) break;
       await g.resolveTurn(best.slot,best.piece,best.row,best.col); turns++;
     }
-    await sl(200); return {score:g.score,turns,uses,nodes:document.getElementsByTagName('*').length,heap:Math.round((performance.memory?.usedJSHeapSize||0)/1e6)};
+    await sl(200); return {score:g.score,turns,uses,area:g.board.activeCells.size,nodes:document.getElementsByTagName('*').length,heap:Math.round((performance.memory?.usedJSHeapSize||0)/1e6)};
   },useSkills);
   const N=Number(process.argv[3]||4);
-  for(const u of [false,true]){ const rs=[]; for(let i=0;i<N;i++) rs.push(await run(u));
+  await p.evaluate((m)=>{window.__maxT=m;}, Number(process.env.MAXT||400));
+  for(const u of (process.env.ONLY_NONE?[false]:[false,true])){ const rs=[]; for(let i=0;i<N;i++) rs.push(await run(u));
     const avg=(k)=>Math.round(rs.reduce((a,r)=>a+r[k],0)/rs.length);
-    console.log(u?'能力あり':'能力なし', '平均', avg('score'),'点', avg('turns'),'手', '能力', avg('uses'),'回', JSON.stringify(rs.map(r=>[r.turns,r.nodes,r.heap+'MB'])));}
+    console.log(u?'能力あり':'能力なし', '平均', avg('score'),'点', avg('turns'),'手', '能力', avg('uses'),'回', JSON.stringify(rs.map(r=>[r.score,r.turns,r.area])));}
   await b.close(); srv.close(); process.exit(0);
 }
 for(const id of process.argv.slice(2)){
   const a=await play(id,false);
-  if(process.env.ONLY_NONE){ console.log(id.padEnd(6), `なし: ${a.cleared?'○':'×'} 残${a.left}/${a.moves} ${a.score}点`); continue; }
+  if(process.env.ONLY_NONE){ console.log(id.padEnd(6), `なし: ${a.cleared?'○':'×'} 残${a.left}/${a.moves} ${a.score}点 進み${a.prog}`); continue; }
   const s=await play(id,true);
   console.log(id.padEnd(6), `なし: ${a.cleared?'○':'×'} 残${a.left}/${a.moves} ${a.score}点`, ` あり: ${s.cleared?'○':'×'} 残${s.left}/${s.moves} ${s.score}点 能力${s.uses}回`);
 }

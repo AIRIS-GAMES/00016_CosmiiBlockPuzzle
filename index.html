@@ -13,16 +13,16 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="preload" href="fonts/hachimaru-logo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/cosmii.css">
+  <link rel="stylesheet" href="css/skins.css">
 </head>
 <body>
   <!-- 起動したとき最初に出す、スタジオのロゴ（タップでとばせる） -->
   <div id="studioSplash" class="studio-splash" role="img" aria-label="AIRIS GAMES">
-    <div class="studio-logo">
-      <div class="studio-word"><i>A</i><i>I</i><i>R</i><i>I</i><i>S</i><b class="studio-spark" aria-hidden="true"></b></div>
-      <div class="studio-sub">GAMES</div>
-    </div>
+    <img class="studio-logo-img" src="Asset/opt/airis-logo.png" alt="AIRIS GAMES" draggable="false">
   </div>
 <div id="sky" aria-hidden="true">
+  <!-- フィーバー中だけ、空のうしろで虹の光がゆっくり回る -->
+  <div id="feverRays"></div>
   <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i>
   <i class="twinkle t1"></i><i class="twinkle t2"></i><i class="twinkle t3"></i><i class="twinkle t4"></i><i class="twinkle t5"></i>
   <div class="cloud-floor"></div>
@@ -57,6 +57,8 @@
         </div>
         <div class="combo-badge" id="comboBadge"></div>
       </div>
+      <!-- イベント（黒いコスミーのいたずら）中だけ出る -->
+      <div class="event-chip hidden" id="eventChip" aria-live="polite"></div>
     </header>
     <!-- ストーリーのステージ中だけ：目標とのこり手数 -->
     <div id="stageHud" class="stage-hud" aria-live="polite">
@@ -142,16 +144,24 @@
 
     <!-- ============ ゲームオーバー ============ -->
     <div id="overlayGameOver" class="overlay hidden">
-      <div class="panel">
+      <div class="panel over-panel">
         <h1 class="panel-title">おしまい</h1>
-        <div class="panel-rows">
-          <div class="row"><span>スコア</span><b id="finalScore">0</b></div>
-          <div class="row"><span>最大コンボ</span><b id="finalCombo">0</b></div>
-          <div class="row"><span>雲エリア</span><b id="finalArea">0</b></div>
-          <div class="row"><span>自己ベスト</span><b id="finalBest">0</b></div>
-          <div class="row"><span>もらったコイン</span><b id="finalCoins">+0</b></div>
-          <div class="row"><span>今週の順位</span><b id="finalRank">—</b></div>
+        <!-- 点数を大きく。自己ベストをこえたらリボンとよろこぶ顔 -->
+        <div class="over-hero" id="overHero">
+          <b class="over-ribbon">NEW BEST!</b>
+          <img class="over-face" id="overFace" src="Asset/opt/chara-green.png" alt="" draggable="false">
+          <div class="over-score">
+            <span class="over-cap">SCORE</span>
+            <b id="finalScore">0</b>
+            <span class="over-best">自己ベスト <i id="finalBest">0</i></span>
+          </div>
         </div>
+        <div class="over-stats">
+          <div class="over-stat"><span>最大コンボ</span><b id="finalCombo">0</b></div>
+          <div class="over-stat"><span>雲の広さ</span><b><i id="finalArea">0</i><small>マス</small></b></div>
+          <div class="over-stat"><span>今週の順位</span><b id="finalRank">—</b></div>
+        </div>
+        <div class="over-coins"><i class="coin" aria-hidden="true"></i>Cosmo Coin <b id="finalCoins">+0</b></div>
         <button class="btn revive" id="btnRevive" type="button">
           <span id="btnReviveLabel">コインで復活</span>
           <span class="revive-cost"><i class="coin" aria-hidden="true"></i><b id="reviveCost">50</b></span>
@@ -223,8 +233,21 @@
         </div>
         <div class="story-stars" id="storyStars"></div>
       </div>
+      <button id="btnTalkList" class="story-talks-btn" type="button">
+        <img src="Asset/icons/prologue.png" alt="" draggable="false">おはなし
+      </button>
       <div class="story-scroll">
         <div class="story-path" id="storyPath"></div>
+      </div>
+    </div>
+
+    <!-- もう見たおはなしを、もう一度見る -->
+    <div id="overlayTalkList" class="overlay hidden">
+      <div class="panel talk-list-panel">
+        <h1 class="panel-title">おはなし</h1>
+        <div class="talk-list-chapter" id="talkListChapter"></div>
+        <div class="talk-list" id="talkList"></div>
+        <button class="btn primary" id="btnTalkListClose" type="button">とじる</button>
       </div>
     </div>
 
@@ -379,6 +402,17 @@
       </div>
     </div>
 
+    <!-- ============ ログインボーナス（その日はじめて開いたとき） ============ -->
+    <div id="overlayLogin" class="overlay hidden" role="dialog" aria-label="ログインボーナス">
+      <div class="panel login-panel">
+        <h1 class="panel-title">ログインボーナス</h1>
+        <p class="login-lead" id="loginLead"></p>
+        <div class="login-grid" id="loginGrid"></div>
+        <button class="btn primary login-claim" id="btnLoginClaim" type="button">うけとる！</button>
+        <button class="btn login-close" id="btnLoginClose" type="button">あとで</button>
+      </div>
+    </div>
+
     <!-- ============ きせかえ ============ -->
     <div id="overlayShop" class="overlay hidden">
       <div class="panel panel-wide">
@@ -403,33 +437,32 @@
 
     <!-- ============ 記録 ============ -->
     <div id="overlayRecords" class="overlay hidden">
-      <div class="panel panel-wide panel-scroll">
-        <h1 class="panel-title">記録</h1>
-        <div class="panel-rows">
-          <div class="row"><span>今週ベスト</span><b id="recWeekly">0</b></div>
-          <div class="row"><span>自己ベスト</span><b id="recAllTime">0</b></div>
-          <div class="row"><span>最大コンボ</span><b id="recCombo">0</b></div>
-          <div class="row"><span>最大エリア</span><b id="recArea">0</b></div>
-          <div class="row"><span>消したライン</span><b id="recLines">0</b></div>
-          <div class="row"><span>プレイ回数</span><b id="recPlays">0</b></div>
-          <div class="row"><span>コイン</span><b id="recCoins">0</b></div>
+      <div class="panel rec-panel">
+        <h1 class="panel-title">きろく</h1>
+
+        <div class="rec-hero">
+          <img class="rec-hero-chara" src="Asset/opt/chara-blue.png" alt="" draggable="false">
+          <div class="rec-hero-main">
+            <span class="rec-cap">自己ベスト</span>
+            <b id="recAllTime">0</b>
+          </div>
+          <div class="rec-hero-week"><span>今週</span><b id="recWeekly">0</b></div>
         </div>
-        <div class="rule-box">
-          <div class="rule-head">あそびのコツ</div>
-          <ul class="rule-list">
-            <li><b>キャラそろい</b>：1列ぜんぶ同じCosmiiで消すと、その列は得点2倍</li>
-            <li><b>コンボのガード</b>：♡があれば、そろわなくても1回だけコンボが続く</li>
-            <li><b>フィーバー</b>：コンボでゲージをためると3手のあいだ得点2倍＆コンボが切れない</li>
-            <li><b>雲のごほうび</b>：雲が30・45・60・75マスになるとコイン</li>
-          </ul>
-          <div class="rule-head">キャラの能力<small>（その色を10こ消すとゲージ満タン。いちばん下の顔をタップ。エンドレスでは使うたびに次の満タンまでが5こずつ長くなる。ストーリーでは、なかまになったキャラの能力だけ使える）</small></div>
-          <ul class="rule-list rule-chara">
-            <li><img src="Asset/opt/chara-red.png" alt=""><b>アカマル「ばくはつ」</b>：えらんだマスのまわり3×3を消す</li>
-            <li><img src="Asset/opt/chara-blue.png" alt=""><b>ジトメ「ほめほめ」</b>：次に消した列の点が3倍</li>
-            <li><img src="Asset/opt/chara-green.png" alt=""><b>フタバ「にょきにょき」</b>：雲がすぐ3マス広がる</li>
-            <li><img src="Asset/opt/chara-purpule.png" alt=""><b>ビデル「へんしん」</b>：手持ちのピースがぜんぶ小さくなる</li>
-            <li><img src="Asset/opt/chara-pink.png" alt=""><b>モモ「ぽんっ」</b>：1マスのピースを1こ出す</li>
-          </ul>
+
+        <div class="rec-grid">
+          <div class="rec-tile rec-red"><img src="Asset/opt/chara-red.png" alt=""><span>さいだいコンボ</span><b id="recCombo">0</b></div>
+          <div class="rec-tile rec-green"><img src="Asset/opt/chara-green.png" alt=""><span>いちばん広い雲</span><b><i id="recArea">0</i><small>マス</small></b></div>
+          <div class="rec-tile rec-purpule"><img src="Asset/opt/chara-purpule.png" alt=""><span>消した列</span><b id="recLines">0</b></div>
+          <div class="rec-tile rec-pink"><img src="Asset/opt/chara-pink.png" alt=""><span>あそんだ回数</span><b><i id="recPlays">0</i><small>回</small></b></div>
+        </div>
+
+        <div class="rec-story">
+          <div class="rec-story-head"><b>ストーリー</b><span class="rec-stars">★ <i id="recStars">0</i> / <i id="recStarsMax">150</i></span></div>
+          <div class="rec-friends" id="recFriends"></div>
+        </div>
+
+        <div class="rec-foot">
+          <span class="rec-coin"><i class="coin" aria-hidden="true"></i>コイン <b id="recCoins">0</b></span>
         </div>
         <button class="btn primary" id="btnCloseRecords" type="button">とじる</button>
       </div>
@@ -463,15 +496,20 @@
     <div id="overlaySettings" class="overlay hidden">
       <div class="panel">
         <h1 class="panel-title">設定</h1>
-        <label class="toggle"><span><img class="toggle-icon sound-on" src="Asset/icons/sound-on.svg" alt=""><img class="toggle-icon sound-off" src="Asset/icons/sound-off.svg" alt="">サウンド</span><input type="checkbox" id="optSound" checked><i></i></label>
-        <label class="toggle"><span>バイブレーション</span><input type="checkbox" id="optVibe" checked><i></i></label>
-        <label class="name-field">
-          <span>ランキング名</span>
+        <!-- 音とふるえは、押すだけで切りかわる大きなタイル -->
+        <div class="settings-toggles">
+          <label class="toggle set-tile"><span><img class="toggle-icon sound-on" src="Asset/icons/sound-on.svg" alt=""><img class="toggle-icon sound-off" src="Asset/icons/sound-off.svg" alt="">サウンド</span><input type="checkbox" id="optSound" checked><i></i></label>
+          <label class="toggle set-tile"><span><img class="toggle-icon" src="Asset/icons/bell.svg" alt="">ふるえ</span><input type="checkbox" id="optVibe" checked><i></i></label>
+        </div>
+        <label class="name-field set-name">
+          <span>ランキングの名前</span>
           <input type="text" id="optPlayerName" maxlength="12" placeholder="ななしのCosmii"
                  autocomplete="off" spellcheck="false">
         </label>
-        <button class="btn with-icon" id="btnSaveHome" type="button"><img class="btn-icon" src="Asset/icons/home.svg" alt="">保存してホームへ</button>
-        <button class="btn" id="btnRestart" type="button">最初からやり直す</button>
+        <div class="settings-actions">
+          <button class="btn with-icon" id="btnSaveHome" type="button"><img class="btn-icon" src="Asset/icons/home.svg" alt="">保存してホームへ</button>
+          <button class="btn" id="btnRestart" type="button">最初から</button>
+        </div>
         <button class="btn primary" id="btnCloseSettings" type="button">とじる</button>
       </div>
     </div>
@@ -480,7 +518,7 @@
 </div>
 <script src="vendor/gameanalytics/GameAnalytics.min.js"></script>
 <script type="module" src="js/main.js"></script>
-<div id="feverAura" aria-hidden="true"></div>
+<div id="feverAura" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <!-- ドラッグ中のピース。#app に演出のtransform/filterがかかってもずれないよう body 直下に置く -->
 <div id="dragLayer" aria-hidden="true"></div>
 </body>

@@ -180,7 +180,7 @@ export function comboBurst(
 
 /** フィーバー突入時の大きなごほうび */
 export function feverBurst(): void {
-  banner('FEVER TIME!', 'fever');
+  // 文字はカットイン（game.ts）が出すので、ここでは紙吹雪と光だけ
   confetti(72);
   document.body.classList.add('is-fever-pop');
   window.setTimeout(() => document.body.classList.remove('is-fever-pop'), 900);

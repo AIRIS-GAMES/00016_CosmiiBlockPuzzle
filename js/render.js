@@ -1,4 +1,4 @@
-import { GRID_W, LOGICAL_CELL, BLOB_OVERLAP, BLOB_RADIUS, BLOB_SHADOW_OFFSET, TILE_SCALE, BOARD_VIEW_PADDING, MIN_CELL_PX, MAX_CELL_PX, IMG_GRAY, IMG_RAINBOW, imgSrc, TIMING, } from './config.js';
+import { GRID_W, LOGICAL_CELL, BLOB_OVERLAP, BLOB_RADIUS, BLOB_SHADOW_OFFSET, TILE_SCALE, BOARD_VIEW_PADDING, MIN_CELL_PX, MAX_CELL_PX, IMG_GRAY, IMG_JAMA, IMG_KURO, IMG_RAINBOW, imgSrc, TIMING, } from './config.js';
 import { key, rowOf, colOf, inGrid } from './util.js';
 /** 論理座標での配置をそのまま style へ流し込む */
 function place(el, row, col, size, offset) {
@@ -156,6 +156,14 @@ export class Renderer {
         this.blobLayer.querySelector(`.blob-pending[data-cell="${k}"]`)?.remove();
     }
     /* ---------------- 猫タイル ---------------- */
+    /** マスに出す絵の名前（ねぼすけ・くろい雲はそれ専用の絵） */
+    tileName(k, color) {
+        if (this.board.blockers.has(k))
+            return IMG_JAMA;
+        if (this.board.darkCells.has(k))
+            return IMG_KURO;
+        return color;
+    }
     makeTile(k, name) {
         const img = document.createElement('img');
         img.className = 'tile';
@@ -172,7 +180,11 @@ export class Renderer {
         for (const [k, color] of this.board.occupiedCells) {
             let img = this.tileEls.get(k);
             if (!img) {
-                img = this.makeTile(k, color);
+                img = this.makeTile(k, this.tileName(k, color));
+                if (this.board.blockers.has(k))
+                    img.classList.add('tile-jama');
+                if (this.board.darkCells.has(k))
+                    img.classList.add('tile-kuro');
                 this.tileEls.set(k, img);
                 if (dropAnimation.has(k)) {
                     img.classList.add('tile-drop');
@@ -180,7 +192,7 @@ export class Renderer {
                 }
             }
             else {
-                const want = imgSrc(color);
+                const want = imgSrc(this.tileName(k, color));
                 if (!img.src.endsWith(want))
                     img.src = want;
             }

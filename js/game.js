@@ -1,8 +1,8 @@
-import { SCORE, GRID_W, QUEUE_SIZE, IMG_RAINBOW, IMG_GRAY, TIMING, FEVER_MAX, FEVER_TURNS, comboMultiplier, lineBaseScore, expansionCountFor, imgSrc, normalizeColor, COIN_PER_SCORE, COIN_MIN_REWARD, REVIVE_COST, } from './config.js';
+import { SCORE, GRID_W, GRID_H, QUEUE_SIZE, IMG_RAINBOW, IMG_GRAY, TIMING, FEVER_MAX, FEVER_TURNS, comboMultiplier, lineBaseScore, expansionCountFor, imgSrc, normalizeColor, COIN_PER_SCORE, COIN_MIN_REWARD, REVIVE_COST, } from './config.js';
 import { Board } from './board.js';
 import { Renderer, buildPieceElement } from './render.js';
 import { PieceGenerator, SMALL_SHAPES, setFavoredColor } from './pieces.js';
-import { pickExpansionCells } from './expansion.js';
+import { pickExpansionCells, pickRandomExpansionCells } from './expansion.js';
 import { DragController } from './input.js';
 import { Tutorial } from './tutorial.js';
 import { Title } from './title.js';
@@ -12,13 +12,13 @@ import { audio } from './audio.js';
 import { analytics } from './analytics.js';
 import { trackMission } from './missions.js';
 import { CHARA_NAME, COMBO_GUARD_MAX, FEVER_SCORE_MULT, SAME_LINE_MULT, SHUFFLE_MAX, lineCells, newMilestones, uniformColor, } from './rules.js';
-import { GAUGE_MAX, GAUGE_NEED_MAX, GAUGE_STEP, freshNeed, HEART_MULT, SKILL_CELL_POINTS, SKILL_DEFS, SPROUT_CELLS, aimArea, blastCells, emptyGauges, feedGauges, isReady, normalizeGauges, } from './skills.js';
+import { GAUGE_MAX, GAUGE_NEED_MAX, GAUGE_STEP, freshNeed, HEART_MULT, SKILL_CELL_POINTS, SKILL_DEFS, SPROUT_MIN, SPROUT_MAX, aimArea, blastCells, emptyGauges, feedGauges, isReady, normalizeGauges, } from './skills.js';
 import { countDailyPlay, dailyDay, dailyRandom, loadDailyBest, recordDaily } from './daily.js';
 import * as fx from './effects.js';
 import { ranking } from './ranking.js';
 import { DataBubbleField, buildPalette, tuningFor } from './bubbles.js';
 import { loadWeeklyBest, saveWeeklyBest, loadAllTimeBest, saveAllTimeBest, loadOptions, saveOptions, loadStats, saveStats, loadPlayerName, savePlayerName, loadCoins, saveCoins, saveRun, loadRun, clearRun, hasSavedRun, } from './storage.js';
-import { key, wait, clamp, isConnected, setRng, pickRandom, SeededRandom, setWaitScale } from './util.js';
+import { key, wait, clamp, isConnected, setRng, pickRandom, random, SeededRandom, setWaitScale } from './util.js';
 const el = (id) => {
     const found = document.getElementById(id);
     if (!found)
@@ -37,6 +37,38 @@ const TILE_BURST_COLORS = {
 };
 /** 能力ボタンの並び */
 const SKILL_ORDER = ['red', 'blue', 'green', 'purpule', 'pink'];
+/** おじゃまの「ねぼすけ」：出はじめる点・出る確率（広がるたび）・同時にいる最大数・起こしたときの点 */
+const JAMA_FROM_SCORE = 2000;
+const JAMA_CHANCE_MIN = 0.12;
+const JAMA_CHANCE_MAX = 0.5;
+const JAMA_MAX = 3;
+const JAMA_WAKE_POINTS = 50;
+/**
+ * イベント（エンドレスだけ）。黒いコスミーが、ときどきいたずらしに来る。
+ * ・ピースどろぼう：手持ちを1つ持っていく。THIEF_TURNS 手のうちに2コンボで取りかえす
+ * ・くろい雲：雲のふちの2マスをふさぐ。CLOUD_TURNS 手のうちに1列そろえると晴れて、雲が広がる
+ */
+const EVENT_FROM_SCORE = 2000;
+const EVENT_MAX_PER_RUN = 2;
+const THIEF_TURNS = 3;
+const CLOUD_TURNS = 4;
+const CLOUD_CELLS = 2;
+const EVENT_WIN_POINTS = 300;
+const EVENT_WIN_COINS = 5;
+/** エンドレスで、雲がこの大きさをこえると広がりにくくなる */
+const GROW_SLOW_AT = 36;
+const GROW_HARD_AT = 64;
+/** 能力のカットインを見せてから効果を出すまでの時間 */
+const CUTIN_HOLD_MS = 620;
+/** エンドレスで、見た目が「よぞら」「ギャラクシー」にかわる点 */
+const TIER1_SCORE = 10000;
+const TIER2_SCORE = 30000;
+/** エンドレスで、この点までは、始まってすぐ詰んだら手持ちをとりかえて助ける */
+const EARLY_MERCY_SCORE = 1500;
+/** エンドレスで、この点までは今までどおりやさしい */
+const ENDLESS_EASY_UNTIL = 500;
+/** そこからこの点数ぶんかけて、いちばんきびしくなる */
+const ENDLESS_HARD_SPAN = 7000;
 export class Game {
     constructor() {
         this.board = new Board();
@@ -71,7 +103,7 @@ export class Game {
         this.gaugeNeed = freshNeed();
         /** ばくはつで、盤面の場所を選んでいる最中のキャラ */
         this.aiming = null;
-        /** ほめほめ（ジトメ）：次に消した列の点が HEART_MULT 倍 */
+        /** 前の版の「ほめほめ」の待ち状態（中断データの読み戻しのために残す。新しくは立たない） */
         this.heartPending = false;
         /** 置ける手がなく、シャッフルか能力を待って止まっている状態 */
         this.pinch = false;
@@ -100,10 +132,22 @@ export class Game {
         this.lastBurstPalette = [];
         /** ドラッグ中に「揃う」予告としてレインボーへ差し替えたセル */
         this.previewRainbowCells = [];
+        /** ストーリーで、詰んだときの手持ちとりかえを使ったか（1ステージ1回） */
+        this.stageMercyUsed = false;
+        /** このプレイを始めたときの自己ベスト（NEW BEST の判定用） */
+        this.bestAtRunStart = 0;
+        /** いま起きているイベント */
+        this.event = null;
+        this.eventsThisRun = 0;
+        /** 次のイベントを起こしてよい手数（0＝まだ決めていない） */
+        this.nextEventTurn = 0;
+        /** エンドレスの見た目の段階（10000点・30000点でかわる） */
+        this.tier = 0;
         this.cardColor = null;
         this.skillInfoTimer = 0;
         this.options = loadOptions();
         audio.bindOptions(this.options);
+        audio.bindLifecycle();
         this.renderer = new Renderer(this.board);
         this.drag = new DragController(el('tray'), el('dragLayer'), this);
         this.bubbles = new DataBubbleField(el('fxCanvas'));
@@ -223,11 +267,22 @@ export class Game {
         const { active, filled } = stageCells(found.stage);
         this.board.activeCells.clear();
         this.board.occupiedCells.clear();
+        this.board.blockers.clear();
+        this.board.darkCells.clear();
         this.board.pendingExpansionCells.clear();
         for (const [r, c] of active)
             this.board.activeCells.add(key(r, c));
         for (const [r, c, color] of filled)
             this.board.occupiedCells.set(key(r, c), color);
+        // 2編からは、3・6・9面のはじめに、ねぼすけが1体寝ころんでいる
+        if (this.storyJama().start) {
+            const free = [...this.board.activeCells].filter((k) => !this.board.occupiedCells.has(k));
+            const k = free[Math.floor(random() * free.length)];
+            if (k !== undefined) {
+                this.board.occupiedCells.set(k, 'purpule');
+                this.board.blockers.add(k);
+            }
+        }
         this.renderer.rebuild();
         this.renderer.fit(false);
         this.queue = [];
@@ -254,6 +309,8 @@ export class Game {
         // 置けなくてしっぱいしたときは、盤面の Cosmii を片づけてから続ける
         if (!this.hasPlayableMove()) {
             this.board.occupiedCells.clear();
+            this.board.blockers.clear();
+            this.board.darkCells.clear();
             this.renderer.syncTiles();
             el('tray').classList.remove('is-dead');
             this.queue = [];
@@ -372,6 +429,11 @@ export class Game {
     renderStageHud() {
         const st = this.stage;
         document.body.classList.toggle('is-stage', st !== null);
+        // 編ごとのスキン（ほかのゲーム風の見た目）
+        if (st?.chapter.skin)
+            document.body.dataset['skin'] = st.chapter.skin;
+        else
+            delete document.body.dataset['skin'];
         if (!st)
             return;
         const goal = el('stageGoal');
@@ -421,8 +483,13 @@ export class Game {
         return {
             v: 1,
             active: [...this.board.activeCells],
-            occupied: [...this.board.occupiedCells.entries()].map(([k, color]) => [k, color]),
-            queue: this.queue.map((p) => {
+            // くろい雲（イベント）は続きからには持ちこさない
+            occupied: [...this.board.occupiedCells.entries()]
+                .filter(([k]) => !this.board.darkCells.has(k))
+                .map(([k, color]) => [k, this.board.blockers.has(k) ? 'jama' : color]),
+            // どろぼうに持っていかれた枠は、続きからでは元のピースに戻しておく
+            queue: this.queue.map((q, i) => {
+                const p = q ?? (this.event?.kind === 'thief' && this.event.slot === i ? this.event.stolen : null);
                 if (!p)
                     return null;
                 return { shape: p.shape.id, color: p.color };
@@ -454,6 +521,8 @@ export class Game {
             this.drag.abort();
             this.board.activeCells.clear();
             this.board.occupiedCells.clear();
+            this.board.blockers.clear();
+            this.board.darkCells.clear();
             this.board.pendingExpansionCells.clear();
             for (const k of saved.active) {
                 if (Number.isInteger(k) && k >= 0)
@@ -464,6 +533,11 @@ export class Game {
             for (const [k, color] of saved.occupied) {
                 if (!this.board.activeCells.has(k))
                     continue;
+                if (color === 'jama') {
+                    this.board.occupiedCells.set(k, 'purpule');
+                    this.board.blockers.add(k);
+                    continue;
+                }
                 const fixed = normalizeColor(color);
                 if (!fixed)
                     continue;
@@ -501,6 +575,11 @@ export class Game {
                 need[c] = Math.max(GAUGE_MAX, need[c]);
             this.gaugeNeed = need;
             this.heartPending = saved.heart === true;
+            this.event = null;
+            this.eventsThisRun = 0;
+            this.nextEventTurn = 0;
+            // 続きから遊ぶときは、モードのカットインを出さずに見た目だけ合わせる
+            this.updateTier(true);
             this.cancelAim();
             // きょうのチャレンジは同じ日のうちだけ続きから遊べる（日付が変われば通常プレイに戻す）
             this.dailyDayKey = saved.daily && saved.daily === dailyDay() ? saved.daily : null;
@@ -566,6 +645,11 @@ export class Game {
         this.shuffleItems = 0;
         this.comboGuards = 1;
         this.bonusCoins = 0;
+        this.event = null;
+        this.eventsThisRun = 0;
+        this.nextEventTurn = 0;
+        this.bestAtRunStart = this.allTimeBest;
+        this.stageMercyUsed = false;
         this.bonusAwarded = 0;
         this.milestones = 0;
         this.gauges = emptyGauges();
@@ -619,7 +703,68 @@ export class Game {
         window.setTimeout(() => t.remove(), 1900);
     }
     /* ================= HUD ================= */
+    /**
+     * 画面のまん中を横切る、大きなカットイン（能力・エンドレスのモード変化で使う）。
+     * 演出だけで、待つかどうかは呼び出し側が決める
+     */
+    cutin(o) {
+        document.querySelectorAll('.cutin').forEach((n) => n.remove());
+        const root = document.createElement('div');
+        root.className = `cutin ${o.kind}`;
+        root.setAttribute('aria-hidden', 'true');
+        const band = document.createElement('div');
+        band.className = 'cutin-band';
+        const lines = document.createElement('i');
+        lines.className = 'cutin-lines';
+        const chara = document.createElement('img');
+        chara.className = 'cutin-chara';
+        chara.src = o.img;
+        chara.alt = '';
+        const text = document.createElement('div');
+        text.className = 'cutin-text';
+        const t = document.createElement('b');
+        t.textContent = o.title;
+        const sub = document.createElement('span');
+        sub.textContent = o.sub;
+        text.append(t, sub);
+        band.append(lines, chara, text);
+        const flash = document.createElement('i');
+        flash.className = 'cutin-flash';
+        root.append(flash, band);
+        document.body.appendChild(root);
+        window.setTimeout(() => root.remove(), 1300);
+    }
+    updateTier(quiet = false) {
+        const tier = this.stage || this.dailyDayKey ? 0 : this.score >= TIER2_SCORE ? 2 : this.score >= TIER1_SCORE ? 1 : 0;
+        if (tier === this.tier)
+            return;
+        const up = tier > this.tier;
+        this.tier = tier;
+        if (tier > 0)
+            document.body.dataset['tier'] = String(tier);
+        else
+            delete document.body.dataset['tier'];
+        if (!up || this.over || quiet)
+            return;
+        this.cutin({
+            kind: `tier tier-${tier}`,
+            img: imgSrc(tier === 1 ? 'chara-purpule' : 'chara-green'),
+            title: tier === 1 ? 'よぞらモード！' : 'ギャラクシーモード！',
+            sub: tier === 1 ? `${TIER1_SCORE.toLocaleString('ja-JP')}点とっぱ！ ここからが本番` : `${TIER2_SCORE.toLocaleString('ja-JP')}点とっぱ！ 宇宙のはてまで`,
+        });
+        audio.maxArea();
+    }
     updateHud() {
+        this.updateTier();
+        const chip = el('eventChip');
+        const ev = this.event;
+        chip.classList.toggle('hidden', !ev);
+        if (ev) {
+            chip.dataset['kind'] = ev.kind;
+            chip.textContent = ev.kind === 'thief'
+                ? `ピースどろぼう！ あと${ev.left}手で2コンボすると取りかえせる`
+                : `くろい雲！ あと${ev.left}手で1列そろえると晴れる`;
+        }
         el('weeklyBest').textContent = this.stage ? String(this.stage.def.no) : String(this.shownBest());
         const bestLabel = document.querySelector('.hud-best .hud-label');
         if (bestLabel) {
@@ -721,6 +866,17 @@ export class Game {
                 trayEl.appendChild(holder);
             }
             holder.textContent = '';
+            holder.classList.toggle('is-stolen', this.event?.kind === 'thief' && this.event.slot === slot);
+            if (!piece && this.event?.kind === 'thief' && this.event.slot === slot && this.event.stolen) {
+                // 持っていかれたピースは、黒いかげで見せる（さわれない）
+                const ghost = buildPieceElement(this.event.stolen, this.trayCellPx());
+                ghost.classList.add('stolen-piece');
+                const tag = document.createElement('span');
+                tag.className = 'stolen-tag';
+                tag.textContent = `どろぼう！ あと${this.event.left}手`;
+                holder.append(ghost, tag);
+                continue;
+            }
             if (!piece)
                 continue;
             const pieceEl = buildPieceElement(piece, this.trayCellPx());
@@ -743,13 +899,34 @@ export class Game {
         const slotH = tray.clientHeight * 0.88;
         return clamp(Math.min(slotW, slotH) / 3.15, 20, 60);
     }
+    /**
+     * エンドレスのむずかしさ。点が上がるほど大きいピースが増え、「全部置ける」保証が減る。
+     * ストーリーは手数と目標で難しさを決めているので、いつも0。
+     */
+    endlessPressure() {
+        if (this.stage)
+            return 0;
+        return Math.max(0, Math.min(1, (this.score - ENDLESS_EASY_UNTIL) / ENDLESS_HARD_SPAN));
+    }
     refillQueue() {
+        this.generator.setPressure(this.endlessPressure());
         const next = this.generator.generateQueue(this.board);
         if (!next) {
             this.queue = [];
             return;
         }
         this.queue = next;
+        // どろぼうに持っていかれた枠は、取りかえすまで空けておく
+        if (this.event?.kind === 'thief') {
+            const dropped = this.queue[this.event.slot] ?? null;
+            this.queue[this.event.slot] = null;
+            const stillOk = this.queue.some((p) => p && this.board.canPlaceAnywhere(p.shape));
+            if (!stillOk && dropped) {
+                const other = this.queue.findIndex((p, i) => p && i !== this.event?.slot);
+                if (other >= 0)
+                    this.queue[other] = dropped;
+            }
+        }
     }
     /** シャッフルで詰みを解消できるか（盤面自体が詰みならもう無理） */
     canRescueWithShuffle() {
@@ -974,9 +1151,17 @@ export class Game {
         }
         if (run !== this.runId)
             return;
+        // イベントの進み（取りかえした・晴れた・にげられた）
+        if (!(await this.progressEvent(lineCount, run)))
+            return;
         // 11. 新しいピース生成
         if (this.queue.every((p) => p === null))
             this.refillQueue();
+        // イベントがなければ、そろそろ起こす
+        if (!this.over)
+            await this.maybeStartEvent(run);
+        if (run !== this.runId)
+            return;
         this.renderTray();
         // チュートリアルは「置けた」時点で完了させる。
         // ゲームオーバーで早期 return するとカードが出たまま残ってしまうため、
@@ -990,6 +1175,19 @@ export class Game {
         // 12. ゲームオーバー判定
         // シャッフルが残っているうちは終わらせない。
         // すぐ終わらせるとボタンが無効になり、いちばん使いたい場面で使えなくなる。
+        // どろぼう中に詰んだら、持っていったピースを落としていく（それで置ければ続けられる）
+        if (!this.hasPlayableMove() && this.event?.kind === 'thief' && this.event.stolen) {
+            const ev = this.event;
+            this.queue[ev.slot] = this.generator.makeFixed(ev.stolen.shape.id, ev.stolen.color);
+            this.event = null;
+            this.renderedUids = [];
+            this.renderTray(true);
+            this.toast('どろぼうがピースを落としていった！', 'villain');
+            this.updateHud();
+        }
+        if (!this.hasPlayableMove() && this.earlyMercy()) {
+            this.toast('あぶない！ 手持ちをとりかえたよ', 'guard');
+        }
         if (!this.hasPlayableMove()) {
             if (this.canRescue()) {
                 this.enterPinch();
@@ -1015,8 +1213,10 @@ export class Game {
         const burstPalette = this.lineBurstPalette(targets);
         const burstCenter = this.lineBurstCenter(targets);
         const tileColors = targets
+            .filter((k) => !this.board.isObstacle(k))
             .map((k) => this.board.occupiedCells.get(k))
             .filter((c) => c !== undefined);
+        const woke = targets.filter((k) => this.board.blockers.has(k)).length;
         const bubblePalette = buildPalette(tileColors, nextCombo);
         this.lastBurstPalette = bubblePalette;
         const tuning = tuningFor(nextCombo, bubblePalette);
@@ -1076,8 +1276,10 @@ export class Game {
             this.heartPending = false;
             this.toast(`ジトメのほめほめ！ ×${HEART_MULT}`, 'skill-blue');
         }
-        const gained = this.addScore((lineScore + sameBonus) * heart);
+        const gained = this.addScore((lineScore + sameBonus) * heart + woke * JAMA_WAKE_POINTS);
         fx.scorePop(`+${gained}`, center.x, center.y);
+        if (woke > 0)
+            this.toast(`ねぼすけが起きた！ +${woke * JAMA_WAKE_POINTS}`, 'jama');
         for (const c of new Set(sameColors))
             this.toast(`${CHARA_NAME[c]}そろい！ ×${SAME_LINE_MULT}`, `same-${c}`);
         // 消した Cosmii の色ぶん、キャラのゲージをためる
@@ -1266,10 +1468,6 @@ export class Game {
             state = 'いまは置けないので、この能力では助からない';
             canUse = false;
         }
-        else if (c === 'blue' && this.heartPending) {
-            state = 'もう待っているよ。次に列を消すと3倍！';
-            canUse = false;
-        }
         else if (this.locked && !this.pinch) {
             state = 'うごきが終わったら使えるよ';
             canUse = false;
@@ -1311,8 +1509,6 @@ export class Game {
             return;
         if (this.pinch && !def.rescue)
             return;
-        if (c === 'blue' && this.heartPending)
-            return;
         audio.unlock();
         if (def.kind === 'aim') {
             this.aiming = c;
@@ -1344,8 +1540,18 @@ export class Game {
         this.locked = true;
         this.pinch = false;
         trackMission('skill', 1);
-        fx.banner(`${CHARA_NAME[c]}の${def.name}！`, 'fever');
         this.updateHud();
+        // キャラが大きく横切るカットイン（ここで少しだけ待ってから効果を出す）
+        this.cutin({
+            kind: `skill skill-${c}`,
+            img: imgSrc(`chara-${c}`),
+            title: `${def.name}！`,
+            sub: `${CHARA_NAME[c]}の能力`,
+        });
+        audio.maxArea();
+        if (!(await this.hold(CUTIN_HOLD_MS, run)))
+            return;
+        let sprouted = 0;
         switch (c) {
             case 'red': {
                 if (!at)
@@ -1355,9 +1561,12 @@ export class Game {
                     return;
                 break;
             }
-            case 'green': {
-                const cells = pickExpansionCells(this.board, SPROUT_CELLS, { clearedRows: [], clearedCols: [] });
-                const shortfall = SPROUT_CELLS - cells.length;
+            case 'blue': {
+                // ひろがれ：雲がランダムに1マスか2マス広がる
+                const n = SPROUT_MIN + Math.floor(random() * (SPROUT_MAX - SPROUT_MIN + 1));
+                sprouted = n;
+                const cells = pickRandomExpansionCells(this.board, n);
+                const shortfall = n - cells.length;
                 if (cells.length === 0) {
                     this.addScore(shortfall * SCORE.MAX_AREA_CELL);
                 }
@@ -1373,23 +1582,41 @@ export class Game {
                 this.renderedUids = [];
                 audio.expand();
                 break;
-            case 'blue':
-                this.heartPending = true;
-                audio.maxArea();
-                break;
-            case 'pink': {
-                // ぽんっ：1マスのピースを1こ出す。空いている枠があればそこへ、なければいちばん大きいピースと入れかえる
-                let slot = this.queue.findIndex((p) => p === null);
-                if (slot < 0) {
-                    slot = 0;
-                    this.queue.forEach((p, i) => {
-                        if (p && p.shape.size > (this.queue[slot]?.shape.size ?? 0))
-                            slot = i;
-                    });
-                }
-                this.queue[slot] = this.generator.makeFixed('dot', 'pink');
+            case 'green': {
+                // いれかえ：手持ち3つを、新しいランダムなピースに入れかえる（置けるものが入るようにえらぶ）
+                const next = this.generator.generateQueue(this.board);
+                if (next)
+                    this.queue = next;
                 this.renderedUids = [];
                 audio.expand();
+                break;
+            }
+            case 'pink': {
+                // ももいろ：盤面の Cosmii をぜんぶピンクに変える（そろえやすくなり、キャラそろいも出やすい）
+                const keys = [...this.board.occupiedCells.keys()].filter((k) => !this.board.isObstacle(k));
+                // まん中から波のように、ひとつずつピンクにひっくり返す
+                const mid = this.board.centroid();
+                keys.sort((x, y) => {
+                    const dx = Math.hypot(Math.floor(x / GRID_W) - mid.row, (x % GRID_W) - mid.col);
+                    const dy = Math.hypot(Math.floor(y / GRID_W) - mid.row, (y % GRID_W) - mid.col);
+                    return dx - dy;
+                });
+                for (const k of keys)
+                    this.board.occupiedCells.set(k, 'pink');
+                this.renderer.setTileEffect(keys, 'tile-flip', false);
+                keys.forEach((k, i) => {
+                    window.setTimeout(() => {
+                        if (run !== this.runId)
+                            return;
+                        this.renderer.setTileImage([k], 'pink');
+                        this.renderer.setTileEffect([k], 'tile-flip', true);
+                    }, i * 28);
+                });
+                if (!(await this.hold(Math.min(700, keys.length * 28 + 220), run)))
+                    return;
+                this.renderer.setTileEffect(keys, 'tile-flip', false);
+                this.renderer.syncTiles();
+                this.renderer.flashLine(keys);
                 break;
             }
         }
@@ -1397,15 +1624,15 @@ export class Game {
             return;
         // 何が起きたかを、ひとことで出す
         const DONE = {
-            red: 'まわりの3×3を消したよ',
-            blue: `次に消した列は${HEART_MULT}倍！`,
-            green: `雲が${SPROUT_CELLS}マス広がったよ`,
+            red: '2×2を消したよ',
+            blue: `雲が${sprouted}マス広がったよ`,
+            green: '手持ちのピースを入れかえたよ',
             purpule: '手持ちが小さいピースになったよ',
-            pink: '1マスのピースが出たよ',
+            pink: '盤面がピンクになったよ',
         };
         this.toast(`${def.name}：${DONE[c]}`, `skill-${c}`);
         this.renderTray(true);
-        if (c === 'purpule' || c === 'pink') {
+        if (c === 'purpule' || c === 'green') {
             const tray = el('tray');
             tray.classList.remove('skill-flash');
             void tray.offsetWidth;
@@ -1435,6 +1662,7 @@ export class Game {
         const centerCell = this.lineBurstCenter([...cells]);
         const center = this.renderer.gridToClient(centerCell.row, centerCell.col);
         const colors = cells
+            .filter((k) => !this.board.isObstacle(k))
             .map((k) => this.board.occupiedCells.get(k))
             .filter((x) => x !== undefined);
         const palette = buildPalette(colors, 3);
@@ -1558,7 +1786,7 @@ export class Game {
     }
     /** 8. 拡張数決定 → 9. 位置選定 → 10. 拡張アニメーション */
     async expandArea(lines, run) {
-        const count = expansionCountFor(this.comboCount);
+        const count = this.expansionCount(this.comboCount);
         if (count <= 0)
             return true;
         const cells = pickExpansionCells(this.board, count, {
@@ -1573,6 +1801,20 @@ export class Game {
             return true;
         }
         return this.animateExpansion(cells, shortfall, run);
+    }
+    /**
+     * 何マス広げるか。ストーリーはそのまま（2・3コンボ→1、4以上→2）。
+     * エンドレスは雲が大きくなるほど広がりにくくする：
+     *   〜35マス：そのまま / 36〜63マス：1マス少なく / 64マス〜：2マス少なく
+     * なので大きくなったら、4コンボ以上をつながないと広がらない。
+     */
+    expansionCount(combo) {
+        const base = expansionCountFor(combo);
+        if (this.stage)
+            return base;
+        const size = this.board.activeCells.size;
+        const cut = size >= GROW_HARD_AT ? 2 : size >= GROW_SLOW_AT ? 1 : 0;
+        return Math.max(0, base - cut);
     }
     /** 選んだマスへ雲を広げる演出。途中でリセットされたら false */
     async animateExpansion(cells, shortfall, run) {
@@ -1598,6 +1840,14 @@ export class Game {
         }
         this.renderer.clearPendingBubbles();
         this.board.pendingExpansionCells.clear();
+        // おじゃま：エンドレスでは、広がったマスにときどき「ねぼすけ」が寝ころぶ
+        const jama = this.maybeSpawnBlocker(cells);
+        if (jama !== null) {
+            this.renderer.syncTiles(new Set([jama]));
+            this.toast('ねぼすけが寝ころんだ！ 列をそろえて起こそう', 'jama');
+            if (!(await this.hold(260, run)))
+                return false;
+        }
         // 10-5. 表示
         this.addScore(cells.length * SCORE.EXPAND_CELL);
         if (shortfall > 0)
@@ -1606,6 +1856,240 @@ export class Game {
         this.renderer.fit(true);
         this.updateHud();
         return this.hold(TIMING.newCellBlink * 0.5, run);
+    }
+    /**
+     * 広がったマスのどれかに、ねぼすけ（おじゃま）を置くかどうか。
+     * エンドレスだけ。点が上がるほど出やすく、同時にいるのは JAMA_MAX まで。置いたマスを返す
+     */
+    maybeSpawnBlocker(cells) {
+        if (cells.length === 0)
+            return null;
+        let chance;
+        let max;
+        if (this.stage) {
+            const j = this.storyJama();
+            chance = j.chance;
+            max = j.max;
+        }
+        else {
+            if (this.score < JAMA_FROM_SCORE)
+                return null;
+            chance = JAMA_CHANCE_MIN + (JAMA_CHANCE_MAX - JAMA_CHANCE_MIN) * this.endlessPressure();
+            max = JAMA_MAX;
+        }
+        if (chance <= 0 || this.board.blockers.size >= max)
+            return null;
+        if (random() >= chance)
+            return null;
+        const free = cells.filter((k) => !this.board.occupiedCells.has(k));
+        const k = free[Math.floor(random() * free.length)];
+        if (k === undefined)
+            return null;
+        this.board.occupiedCells.set(k, 'purpule');
+        this.board.blockers.add(k);
+        return k;
+    }
+    /**
+     * エンドレスのはじめ（EARLY_MERCY_SCORE 点まで）に、まだ盤面に置ける形があるのに
+     * 手持ちが置けなくなったら、手持ちを置けるものにとりかえる（始まってすぐ終わるのを防ぐ）
+     */
+    earlyMercy() {
+        if (this.dailyDayKey)
+            return false;
+        if (this.stage) {
+            // ストーリーは1ステージに1回だけ、詰んだら手持ちをとりかえて助ける
+            if (this.stageMercyUsed)
+                return false;
+            this.stageMercyUsed = true;
+        }
+        else if (this.score >= EARLY_MERCY_SCORE) {
+            return false;
+        }
+        if (!this.generator.hasAnyPlaceableShape(this.board))
+            return false;
+        this.generator.setPressure(0);
+        const next = this.generator.generateQueue(this.board);
+        if (!next || !next.some((p) => this.board.canPlaceAnywhere(p.shape)))
+            return false;
+        this.queue = next;
+        this.renderedUids = [];
+        this.renderTray(true);
+        return true;
+    }
+    /* ================= イベント（黒いコスミーのいたずら） ================= */
+    /** エンドレスで、条件がそろったらイベントを起こす */
+    async maybeStartEvent(run) {
+        if (this.dailyDayKey || this.event || this.over)
+            return;
+        let kinds;
+        if (this.stage) {
+            // ストーリー：2編からの 4面（くろい雲）と 8面（どろぼう）で、1回だけ。4〜6手目のどこか
+            const ch = CHAPTERS.indexOf(this.stage.chapter);
+            const no = this.stage.def.no;
+            if (ch < 1 || (no !== 4 && no !== 8) || this.eventsThisRun >= 1)
+                return;
+            if (this.nextEventTurn === 0) {
+                this.nextEventTurn = 4 + Math.floor(random() * 3);
+                return;
+            }
+            if (this.runTurns < this.nextEventTurn)
+                return;
+            kinds = no === 4 ? ['cloud', 'thief'] : ['thief', 'cloud'];
+        }
+        else {
+            if (this.eventsThisRun >= EVENT_MAX_PER_RUN || this.score < EVENT_FROM_SCORE)
+                return;
+            if (this.nextEventTurn === 0) {
+                // 2000点をこえてから、8〜16手のどこかで1回目
+                this.nextEventTurn = this.runTurns + 8 + Math.floor(random() * 9);
+                return;
+            }
+            if (this.runTurns < this.nextEventTurn)
+                return;
+            kinds = random() < 0.5 ? ['thief', 'cloud'] : ['cloud', 'thief'];
+        }
+        for (const kind of kinds) {
+            if (kind === 'thief' ? this.startThief() : this.startCloud()) {
+                this.eventsThisRun++;
+                this.nextEventTurn = this.runTurns + 30 + Math.floor(random() * 16);
+                this.cutin({
+                    kind: 'villain',
+                    img: imgSrc('chara-purpule'),
+                    title: kind === 'thief' ? 'ピースどろぼう！' : 'くろい雲！',
+                    sub: kind === 'thief'
+                        ? `${THIEF_TURNS}手のうちに2コンボで取りかえせ！`
+                        : `${CLOUD_TURNS}手のうちに1列そろえて晴らそう！`,
+                });
+                audio.comboLost();
+                this.renderTray(true);
+                this.updateHud();
+                await this.hold(CUTIN_HOLD_MS, run);
+                return;
+            }
+        }
+    }
+    /** どろぼう：手持ちを1つ持っていく。持っていっても置けるピースが残るときだけ */
+    startThief() {
+        const slots = this.queue.map((p, i) => (p ? i : -1)).filter((i) => i >= 0);
+        if (slots.length < 2)
+            return false;
+        const pick = slots[Math.floor(random() * slots.length)];
+        if (pick === undefined)
+            return false;
+        const rest = this.queue.filter((p, i) => p && i !== pick);
+        if (!rest.some((p) => p && this.board.canPlaceAnywhere(p.shape)))
+            return false;
+        this.event = { kind: 'thief', left: THIEF_TURNS, slot: pick, stolen: this.queue[pick] ?? null };
+        this.queue[pick] = null;
+        this.renderedUids = [];
+        return true;
+    }
+    /** くろい雲：雲のふちの空きマスを2つふさぐ。ふさいでも置ける場所が残るときだけ */
+    startCloud() {
+        const edge = [...this.board.activeCells].filter((k) => {
+            if (this.board.occupiedCells.has(k))
+                return false;
+            const r = Math.floor(k / GRID_W);
+            const c = k % GRID_W;
+            const around = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
+            return around.some(([rr, cc]) => rr === undefined || cc === undefined || rr < 0 || cc < 0 || rr >= GRID_H || cc >= GRID_W || !this.board.activeCells.has(rr * GRID_W + cc));
+        });
+        if (edge.length < CLOUD_CELLS + 4)
+            return false;
+        const picked = [];
+        while (picked.length < CLOUD_CELLS) {
+            const k = edge.splice(Math.floor(random() * edge.length), 1)[0];
+            if (k === undefined)
+                break;
+            picked.push(k);
+        }
+        for (const k of picked) {
+            this.board.occupiedCells.set(k, 'purpule');
+            this.board.darkCells.add(k);
+        }
+        if (!this.hasPlayableMove()) {
+            this.board.clearCells(picked);
+            return false;
+        }
+        this.renderer.syncTiles(new Set(picked));
+        this.event = { kind: 'cloud', left: CLOUD_TURNS, slot: -1, stolen: null };
+        return true;
+    }
+    /** 1手ごとのイベントの進み。途中でリセットされたら false */
+    async progressEvent(lineCount, run) {
+        const ev = this.event;
+        if (!ev)
+            return true;
+        if (ev.kind === 'thief' && lineCount > 0 && this.comboCount >= 2) {
+            // 取りかえした！
+            if (ev.stolen && this.queue[ev.slot] === null) {
+                this.queue[ev.slot] = this.generator.makeFixed(ev.stolen.shape.id, ev.stolen.color);
+            }
+            this.event = null;
+            this.winEvent('ピースを取りかえした！');
+            this.renderedUids = [];
+            return true;
+        }
+        if (ev.kind === 'cloud' && lineCount > 0) {
+            // 晴れた！ くろい雲が消えて、雲が広がる
+            const dark = [...this.board.darkCells];
+            this.board.clearCells(dark);
+            this.renderer.syncTiles();
+            this.event = null;
+            this.winEvent('くろい雲が晴れた！');
+            const cells = pickRandomExpansionCells(this.board, CLOUD_CELLS);
+            if (cells.length > 0 && !(await this.animateExpansion(cells, 0, run)))
+                return false;
+            return true;
+        }
+        ev.left--;
+        if (ev.left > 0) {
+            this.updateHud();
+            return true;
+        }
+        // にげられた・けずられた
+        this.event = null;
+        if (ev.kind === 'thief') {
+            this.toast('ピースどろぼうに、にげられた…', 'villain');
+            this.renderedUids = [];
+        }
+        else {
+            const dark = [...this.board.darkCells];
+            this.board.clearCells(dark);
+            // 雲のふちが2マスけずられる（つながりが切れるマスは残す）
+            for (const k of dark) {
+                const after = new Set(this.board.activeCells);
+                after.delete(k);
+                if (after.size >= 9 && isConnected(after))
+                    this.board.activeCells.delete(k);
+            }
+            this.renderer.rebuild();
+            this.renderer.fit(true);
+            this.toast('くろい雲に、雲がけずられた…', 'villain');
+        }
+        audio.comboLost();
+        this.updateHud();
+        return true;
+    }
+    winEvent(text) {
+        this.addScore(EVENT_WIN_POINTS);
+        this.bonusCoins += EVENT_WIN_COINS;
+        fx.banner(text, 'fever');
+        this.toast(`${text} +${EVENT_WIN_POINTS}点・コイン+${EVENT_WIN_COINS}`, 'event-win');
+        audio.maxArea();
+    }
+    /**
+     * ストーリーのねぼすけ。1編（はじまりの草原）は出ない。
+     * 2編から、広がるたびに出ることがあり、編が進むほど出やすい。3・6面ははじめから1体いる
+     */
+    storyJama() {
+        const st = this.stage;
+        if (!st)
+            return { chance: 0, max: 0, start: false };
+        const ch = CHAPTERS.indexOf(st.chapter);
+        if (ch < 1)
+            return { chance: 0, max: 0, start: false };
+        return { chance: 0.1 + 0.05 * ch, max: 2, start: st.def.no === 3 || st.def.no === 6 };
     }
     feedFever(combo) {
         if (combo < 2 || this.feverTurns > 0)
@@ -1617,6 +2101,7 @@ export class Game {
             this.feverFresh = true;
             analytics.trackFeverStart(combo, this.score, this.board.activeCount);
             fx.feverBurst();
+            this.cutin({ kind: 'fever', img: imgSrc('chara-pink'), title: 'FEVER TIME!', sub: `${FEVER_TURNS}手のあいだ 点数2倍！` });
             audio.maxArea();
         }
     }
@@ -1673,6 +2158,10 @@ export class Game {
         else {
             el('finalBest').textContent = String(this.allTimeBest);
         }
+        // 自己ベストをこえたら NEW BEST! とよろこぶ顔。そうでなければ、点に合わせた顔
+        const newBest = !this.dailyDayKey && this.score > 0 && this.score > this.bestAtRunStart;
+        el('overHero').classList.toggle('is-best', newBest);
+        el('overFace').src = imgSrc(newBest ? 'chara-pink' : this.score >= TIER1_SCORE ? 'chara-red' : this.score >= 3000 ? 'chara-green' : 'chara-purpule');
         this.awardCoins();
         this.refreshReviveButton();
         audio.gameOver();
@@ -2002,6 +2491,8 @@ export class Game {
     testSetup(active, occupied, queueShapeIds) {
         this.board.activeCells.clear();
         this.board.occupiedCells.clear();
+        this.board.blockers.clear();
+        this.board.darkCells.clear();
         this.board.pendingExpansionCells.clear();
         for (const [r, c] of active)
             this.board.activeCells.add(key(r, c));

@@ -127,7 +127,7 @@ await p.evaluate(() => window.game.testSetGauge('blue', 4));
 await p.click('#skillBar .skill-blue');
 await sleep(100);
 let tt = await p.evaluate(() => ({ text: document.getElementById('skillCard').textContent, hidden: document.getElementById('skillCard').classList.contains('hidden'), use: !document.getElementById('skillCardUse').classList.contains('hidden') }));
-ok('たまっていない能力を押すと、カードに説明とあと何こかが出る（つかうボタンはない）', !tt.hidden && /ほめほめ/.test(tt.text) && /あと6こ/.test(tt.text) && !tt.use, JSON.stringify(tt));
+ok('たまっていない能力を押すと、カードに説明とあと何こかが出る（つかうボタンはない）', !tt.hidden && /ひろがれ/.test(tt.text) && /あと6こ/.test(tt.text) && !tt.use, JSON.stringify(tt));
 await p.click('#skillCardClose');
 
 /** ボタンを押し、aim なら (row,col) のマスをタップして、結果を返す */
@@ -147,31 +147,39 @@ const useSkill = (color, row, col) => p.evaluate(async (color, row, col) => {
     stage.dispatchEvent(ev('pointerdown'));
     stage.dispatchEvent(ev('pointerup'));
   }
-  await new Promise((z) => setTimeout(z, 1200));
+  await new Promise((z) => setTimeout(z, 1800));
   return { before, after: window.game.testRules(), skills: window.game.testSkills(), aiming };
 }, color, row, col);
 
-// ばくはつ：(5,4) のまわり3×3。離れた (7,2) は残る
+// ばくはつ：(4,3) を左上にした 2×2。(4,3)(4,4)(5,3) の3こが消え、ほかは残る
 await setRow(4, ['pink', 'blue', 'green', 'pink'], [[5, 3, 'blue'], [6, 5, 'red'], [7, 2, 'blue']]);
 await p.evaluate(() => window.game.testSetGauge('red', 10));
-let u = await useSkill('red', 5, 4);
+let u = await useSkill('red', 4, 3);
 ok('ばくはつ：押すと場所選びになる', u.aiming === 'red', String(u.aiming));
-ok('ばくはつ：まわり3×3だけ消える（7こ→2こ）', u.before.occupied === 7 && u.after.occupied === 2, `${u.before.occupied} -> ${u.after.occupied}`);
-ok('ばくはつ：1マス20点', u.after.score - u.before.score === 5 * 20, String(u.after.score - u.before.score));
+ok('ばくはつ：2×2だけ消える（7こ→4こ）', u.before.occupied === 7 && u.after.occupied === 4, `${u.before.occupied} -> ${u.after.occupied}`);
+ok('ばくはつ：1マス20点', u.after.score - u.before.score === 3 * 20, String(u.after.score - u.before.score));
 ok('使うとゲージが0に戻る', u.skills.gauges.red === 0 && !u.skills.locked, JSON.stringify(u.skills));
 
-// ぽんっ（モモ）：1マスのピースを1こ出す。手持ちがいっぱいなら一番大きいピースと入れかえる
-await setRow(4, ['pink']);
-await p.evaluate(() => { window.game.testSetRules({ queue: ['sq', 'v3', 'h2'] }); window.game.testSetGauge('pink', 10); });
+// ももいろ（モモ）：盤面の Cosmii がぜんぶピンクになる
+await setRow(4, ['pink', 'blue', 'green', 'red'], [[6, 5, 'purpule']]);
+await p.evaluate(() => window.game.testSetGauge('pink', 10));
 u = await useSkill('pink', null, null);
-const popSizes = await p.evaluate(() => window.game.testQueueSizes());
-ok('ぽんっ：いちばん大きいピースが1マスになる', JSON.stringify(popSizes) === '[1,3,2]', JSON.stringify(popSizes));
+const tint = await p.evaluate(() => [...window.game.board.occupiedCells.values()]);
+ok('ももいろ：盤面がぜんぶピンクになる（数は変わらない）', tint.length === 5 && tint.every((c) => c === 'pink'), JSON.stringify(tint));
 
-// にょきにょき：雲が3マス広がる
+// ひろがれ（ジトメ）：雲がランダムに2マス広がる
 await setRow(4, ['pink']);
-await p.evaluate(() => window.game.testSetGauge('green', 10));
+await p.evaluate(() => window.game.testSetGauge('blue', 99));
+u = await useSkill('blue', null, null);
+ok('ひろがれ：雲が1〜2マス広がる', [1, 2].includes(u.after.area - u.before.area), `${u.before.area} -> ${u.after.area}`);
+
+// いれかえ（フタバ）：手持ち3つが新しいピースになる
+await setRow(4, ['pink']);
+await p.evaluate(() => { window.game.testSetRules({ queue: ['sq', 'v3', 'h2'] }); window.game.testSetGauge('green', 10); });
+const uidsBefore = await p.evaluate(() => window.game.queue.map((q) => q && q.uid));
 u = await useSkill('green', null, null);
-ok('にょきにょき：雲が3マス広がる', u.after.area - u.before.area === 3, `${u.before.area} -> ${u.after.area}`);
+const uidsAfter = await p.evaluate(() => window.game.queue.map((q) => q && q.uid));
+ok('いれかえ：手持ち3つがぜんぶ新しいピースになる', uidsAfter.length === 3 && uidsAfter.every((x, i) => x && x !== uidsBefore[i]), JSON.stringify([uidsBefore, uidsAfter]));
 
 // へんしん：手持ちがぜんぶ小さくなる
 await setRow(4, ['pink']);
@@ -180,14 +188,36 @@ u = await useSkill('purpule', null, null);
 const sizes = await p.evaluate(() => window.game.testQueueSizes());
 ok('へんしん：手持ちがぜんぶ2マス以下になる', sizes.every((n) => n === null || n <= 2), JSON.stringify(sizes));
 
-// ほめほめ（ジトメ）：次の列消しが3倍
-await setRow(4, ['pink', 'blue', 'pink', 'blue']);
-await p.evaluate(() => window.game.testSetGauge('blue', 99));
-u = await useSkill('blue', null, null);
-ok('ほめほめ：待ち状態になる', u.skills.heart === true);
-r = await clearWith(4, 'green');
-ok('ほめほめ：次の列が3倍（10点＋100点×3 = 310点）', r.after.score - r.before.score === 310, String(r.after.score - r.before.score));
-ok('ほめほめは1回で終わる', (await p.evaluate(() => window.game.testSkills())).heart === false);
+// おじゃまの「ねぼすけ」：列がそろうと起きて消え、+50点。キャラそろいにはならない
+await setRow(4, ['pink', 'pink', 'pink']);
+await p.evaluate(() => { const g = window.game; const k = 4 * 9 + 5; g.board.occupiedCells.set(k, 'purpule'); g.board.blockers.add(k); g.renderer.syncTiles(); });
+r = await clearWith(4, 'pink');
+const jamaLeft = await p.evaluate(() => window.game.board.blockers.size);
+ok('ねぼすけ：列がそろうと起きて消える', jamaLeft === 0 && r.after.occupied === 0, `${jamaLeft} / ${r.after.occupied}`);
+ok('ねぼすけ：起こすとお知らせが出る（キャラそろいにはならない）', /ねぼすけが起きた/.test(r.toasts) && !/そろい/.test(r.toasts), r.toasts);
+
+// イベント：ピースどろぼう（2コンボで取りかえす）・くろい雲（1列そろえると晴れて広がる）
+await setRow(4, ['pink', 'blue', 'green']);
+const ev1 = await p.evaluate(async () => {
+  const g = window.game; g.testSetRules({ queue: ['dot', 'h2', 'v2'] });
+  const ok = g.startThief(); g.renderTray(true); g.updateHud();
+  const empty = g.queue.filter((q) => q === null).length;
+  const chip = document.getElementById('eventChip').textContent;
+  const stolenShown = !!document.querySelector('.tray-slot.is-stolen .stolen-piece');
+  return { ok, empty, chip, stolenShown };
+});
+ok('どろぼう：手持ちが1つ持っていかれ、かげと残り手数が出る', ev1.ok && ev1.empty === 1 && ev1.stolenShown && /ピースどろぼう/.test(ev1.chip), JSON.stringify(ev1));
+const ev2 = await p.evaluate(async () => {
+  const g = window.game; g.event = null; g.updateHud();
+  const before = g.board.activeCells.size;
+  const ok = g.startCloud();
+  const dark = g.board.darkCells.size;
+  // 1列そろえた扱いで進める
+  await g.progressEvent(1, g.runId);
+  await new Promise((z) => setTimeout(z, 1200));
+  return { ok, dark, after: g.board.darkCells.size, grew: g.board.activeCells.size - before, ev: g.event };
+});
+ok('くろい雲：2マスふさがれ、列をそろえると晴れて雲が広がる', ev2.ok && ev2.dark === 2 && ev2.after === 0 && ev2.grew >= 1 && ev2.ev === null, JSON.stringify(ev2));
 
 // ピンチ：置けなくても、助けられる能力が満タンならゲームオーバーにしない
 const pinch = await p.evaluate(async () => {

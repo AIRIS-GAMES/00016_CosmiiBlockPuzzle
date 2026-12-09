@@ -26,8 +26,8 @@ export const MISSION_POOL = [
     { id: 'combo5', kind: 'combo', target: 5, reward: 10, label: '5コンボをだす' },
     { id: 'score1500', kind: 'score', target: 1500, reward: 5, label: '1回で1500点とる' },
     { id: 'score4000', kind: 'score', target: 4000, reward: 10, label: '1回で4000点とる' },
-    { id: 'area30', kind: 'area', target: 30, reward: 5, label: 'モコモコを30マスに広げる' },
-    { id: 'area45', kind: 'area', target: 45, reward: 10, label: 'モコモコを45マスに広げる' },
+    { id: 'area30', kind: 'area', target: 30, reward: 5, label: '雲を30マスに広げる' },
+    { id: 'area45', kind: 'area', target: 45, reward: 10, label: '雲を45マスに広げる' },
     { id: 'skill2', kind: 'skill', target: 2, reward: 5, label: 'キャラの能力を2回つかう' },
     { id: 'skill5', kind: 'skill', target: 5, reward: 10, label: 'キャラの能力を5回つかう' },
 ];

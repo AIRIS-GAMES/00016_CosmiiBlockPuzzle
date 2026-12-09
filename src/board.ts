@@ -19,6 +19,19 @@ export class Board {
   readonly activeCells = new Set<CellKey>();
   /** 猫タイルが置かれているセル -> 色 */
   readonly occupiedCells = new Map<CellKey, ColorName>();
+  /**
+   * おじゃまの「ねぼすけ」がいるマス（エンドレスで、広がったマスにときどき出る）。
+   * occupiedCells にも入っていて、ピースは置けない。列がそろうと起きて消える。
+   * 色はダミーなので、ゲージ・キャラそろい・色の目標には数えない。
+   */
+  readonly blockers = new Set<CellKey>();
+  /** イベント「くろい雲」でふさがれたマス（これも occupiedCells に入っている。色はダミー） */
+  readonly darkCells = new Set<CellKey>();
+
+  /** ねぼすけ・くろい雲など、Cosmii ではないマス（ゲージ・そろい・色の目標に数えない） */
+  isObstacle(k: CellKey): boolean {
+    return this.blockers.has(k) || this.darkCells.has(k);
+  }
   /** 拡張予定セル（アニメーション中のみ入る） */
   readonly pendingExpansionCells = new Set<CellKey>();
 
@@ -28,6 +41,8 @@ export class Board {
   reset(pattern?: readonly string[]): void {
     this.activeCells.clear();
     this.occupiedCells.clear();
+    this.blockers.clear();
+    this.darkCells.clear();
     this.pendingExpansionCells.clear();
 
     const shape = pattern ?? pickRandom(INITIAL_SHAPES);
@@ -119,7 +134,11 @@ export class Board {
   }
 
   clearCells(cells: Iterable<CellKey>): void {
-    for (const k of cells) this.occupiedCells.delete(k);
+    for (const k of cells) {
+      this.occupiedCells.delete(k);
+      this.blockers.delete(k);
+      this.darkCells.delete(k);
+    }
   }
 
   addCell(k: CellKey): void {

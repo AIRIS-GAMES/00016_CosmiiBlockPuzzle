@@ -106,9 +106,9 @@ console.log('\n=== 4. 拡張ルール ===');
 {
   eq('拡張数 1コンボ', expansionCountFor(1), 0);
   eq('拡張数 2コンボ', expansionCountFor(2), 1);
-  eq('拡張数 3コンボ', expansionCountFor(3), 2);
-  eq('拡張数 4コンボ', expansionCountFor(4), 3);
-  eq('拡張数 7コンボ', expansionCountFor(7), 3);
+  eq('拡張数 3コンボ', expansionCountFor(3), 1);
+  eq('拡張数 4コンボ', expansionCountFor(4), 2);
+  eq('拡張数 7コンボ', expansionCountFor(7), 2);
 
   let violations = [];
   for (let trial = 0; trial < 400; trial++) {

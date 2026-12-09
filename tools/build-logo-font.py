@@ -2,14 +2,14 @@
    元: Hachi Maru Pop（SIL OFL 1.1, fonts/HachiMaruPop-OFL.txt）
    npm pack @fontsource/hachi-maru-pop で取れる package/files を指定する:
    python tools/build-logo-font.py <package/files のフォルダ>
-   ロゴの文字（src/title.ts の LOGO_WORD / LOGO_SUB）を変えたら作り直すこと。
+   ロゴの文字（src/title.ts の LOGO_WORD / LOGO_SUB）や能力の名前（src/skills.ts）を変えたら作り直すこと。
 """
 import glob, os, sys, tempfile
 from fontTools import subset
 from fontTools.merge import Merger
 from fontTools.ttLib import TTFont
 
-TEXT = "Cosmiiブロックパズル"
+TEXT = "Cosmiiブロックパズル" + "ばくはつひろがれいれかえへんしんももいろ！"  # ロゴ＋能力のカットインの文字
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = sys.argv[1]
 need = set(TEXT)
